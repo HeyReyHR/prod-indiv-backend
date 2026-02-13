@@ -1,0 +1,1944 @@
+openapi: 3.0.3
+info:
+  title: LOTTY A/B Platform API
+  description: |
+    A/B Testing and Feature Flags platform for experimentation.
+    
+    **Key Features:**
+    - Multiple approvers with configurable threshold
+    - DSL expressions for targeting and guardrails
+    - Automatic guardrails via cron job
+    - Hash-based deterministic assignment
+    - Event-driven metrics computation
+    - ClickHouse analytics + Grafana visualization
+    
+  version: 1.0.0
+  contact:
+    name: LOTTY Platform Team
+    email: platform@lotty.dev
+
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local development
+  - url: https://api.lotty.dev/api/v1
+    description: Production
+
+tags:
+  - name: Features
+    description: Feature flags management
+  - name: Experiments
+    description: Experiment lifecycle and configuration
+  - name: Runtime
+    description: Runtime decision API
+  - name: Events
+    description: Event ingestion and processing
+  - name: Metrics
+    description: Metrics catalog
+  - name: Reporting
+    description: Analytics and reporting
+  - name: Guardrails
+    description: Guardrails monitoring
+  - name: System
+    description: System health and observability
+
+paths:
+  # ==================== FEATURE FLAGS ====================
+  /features:
+    post:
+      tags: [Features]
+      summary: Create feature flag
+      operationId: createFeature
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFeatureRequest'
+      responses:
+        '201':
+          description: Feature flag created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeatureFlag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+    
+    get:
+      tags: [Features]
+      summary: List feature flags
+      operationId: listFeatures
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: team
+          in: query
+          schema:
+            type: string
+        - name: tags
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, archived]
+      responses:
+        '200':
+          description: List of feature flags
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeatureFlagList'
+
+  /features/{feature_key}:
+    parameters:
+      - $ref: '#/components/parameters/FeatureKey'
+    
+    get:
+      tags: [Features]
+      summary: Get feature flag
+      operationId: getFeature
+      responses:
+        '200':
+          description: Feature flag details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeatureFlagDetails'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    
+    patch:
+      tags: [Features]
+      summary: Update feature flag
+      operationId: updateFeature
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFeatureRequest'
+      responses:
+        '200':
+          description: Feature flag updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeatureFlag'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    
+    delete:
+      tags: [Features]
+      summary: Archive feature flag
+      operationId: archiveFeature
+      responses:
+        '200':
+          description: Feature flag archived
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  key:
+                    type: string
+                  archived_at:
+                    type: string
+                    format: date-time
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==================== EXPERIMENTS ====================
+  /experiments:
+    post:
+      tags: [Experiments]
+      summary: Create experiment
+      operationId: createExperiment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExperimentRequest'
+      responses:
+        '201':
+          description: Experiment created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Experiment'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+    
+    get:
+      tags: [Experiments]
+      summary: List experiments
+      operationId: listExperiments
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ExperimentStatus'
+        - name: feature_key
+          in: query
+          schema:
+            type: string
+        - name: owner
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        '200':
+          description: List of experiments
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperimentList'
+
+  /experiments/{experiment_id}:
+    parameters:
+      - $ref: '#/components/parameters/ExperimentId'
+    
+    get:
+      tags: [Experiments]
+      summary: Get experiment details
+      operationId: getExperiment
+      responses:
+        '200':
+          description: Experiment details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperimentDetails'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    
+    patch:
+      tags: [Experiments]
+      summary: Update experiment (DRAFT only)
+      operationId: updateExperiment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExperimentRequest'
+      responses:
+        '200':
+          description: Experiment updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Experiment'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /experiments/{experiment_id}/submit:
+    parameters:
+      - $ref: '#/components/parameters/ExperimentId'
+    post:
+      tags: [Experiments]
+      summary: Submit experiment for review
+      operationId: submitExperiment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                comment:
+                  type: string
+      responses:
+        '200':
+          description: Experiment submitted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperimentSubmitted'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /experiments/{experiment_id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/ExperimentId'
+    post:
+      tags: [Experiments]
+      summary: Approve experiment
+      operationId: approveExperiment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalRequest'
+      responses:
+        '200':
+          description: Approval added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperimentApprovalStatus'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /experiments/{experiment_id}/reject:
+    parameters:
+      - $ref: '#/components/parameters/ExperimentId'
+    post:
+      tags: [Experiments]
+      summary: Reject experiment
+      operationId: rejectExperiment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approver_id, reason]
+              properties:
+                approver_id:
+                  type: string
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Experiment rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperimentRejected'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /experiments/{experiment_id}/request-changes:
+    parameters:
+      - $ref: '#/components/parameters/ExperimentId'
+    post:
+      tags: [Experiments]
+      summary: Request changes to experiment
+      operationId: requestChanges
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approver_id, comment]
+              properties:
+                approver_id:
+                  type: string
+                comment:
+                  type: string
+      responses:
+        '200':
+          description: Changes requested
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperimentChangesRequested'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /experiments/{experiment_id}/approvals:
+    parameters:
+      - $ref: '#/components/parameters/ExperimentId'
+    get:
+      tags: [Experiments]
+      summary: Get approval status
+      operationId: getApprovalStatus
+      responses:
+        '200':
+          description: Approval status details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalStatusDetails'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /experiments/{experiment_id}/start:
+    parameters:
+      - $ref: '#/components/parameters/ExperimentId'
+    post:
+      tags: [Experiments]
+      summary: Start experiment
+      operationId: startExperiment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                started_by:
+                  type: string
+      responses:
+        '200':
+          description: Experiment started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperimentStarted'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /experiments/{experiment_id}/pause:
+    parameters:
+      - $ref: '#/components/parameters/ExperimentId'
+    post:
+      tags: [Experiments]
+      summary: Pause experiment
+      operationId: pauseExperiment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Experiment paused
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperimentPaused'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /experiments/{experiment_id}/resume:
+    parameters:
+      - $ref: '#/components/parameters/ExperimentId'
+    post:
+      tags: [Experiments]
+      summary: Resume experiment
+      operationId: resumeExperiment
+      responses:
+        '200':
+          description: Experiment resumed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperimentResumed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /experiments/{experiment_id}/stop:
+    parameters:
+      - $ref: '#/components/parameters/ExperimentId'
+    post:
+      tags: [Experiments]
+      summary: Stop experiment
+      operationId: stopExperiment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  enum: [manual, guardrail_breach]
+                comment:
+                  type: string
+                triggered_by_guardrail:
+                  type: string
+                  nullable: true
+      responses:
+        '200':
+          description: Experiment stopped
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperimentStopped'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /experiments/{experiment_id}/conclude:
+    parameters:
+      - $ref: '#/components/parameters/ExperimentId'
+    post:
+      tags: [Experiments]
+      summary: Conclude experiment
+      operationId: concludeExperiment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConcludeExperimentRequest'
+      responses:
+        '200':
+          description: Experiment concluded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperimentConcluded'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==================== RUNTIME DECISION ====================
+  /decide:
+    post:
+      tags: [Runtime]
+      summary: Get assignment decision
+      operationId: decide
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecideRequest'
+      responses:
+        '200':
+          description: Decision result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DecisionResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /decide/bulk:
+    post:
+      tags: [Runtime]
+      summary: Get multiple assignment decisions
+      operationId: decideBulk
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkDecideRequest'
+      responses:
+        '200':
+          description: Bulk decision results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkDecisionResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  # ==================== EVENTS ====================
+  /events:
+    post:
+      tags: [Events]
+      summary: Send event
+      operationId: sendEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Event'
+      responses:
+        '202':
+          description: Event accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventAccepted'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '409':
+          description: Duplicate event
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: duplicate_event
+
+  /events/batch:
+    post:
+      tags: [Events]
+      summary: Send batch of events
+      operationId: sendEventsBatch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [events]
+              properties:
+                events:
+                  type: array
+                  maxItems: 1000
+                  items:
+                    $ref: '#/components/schemas/Event'
+      responses:
+        '202':
+          description: Batch accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchEventResponse'
+
+  /events/stats:
+    get:
+      tags: [Events]
+      summary: Get event statistics
+      operationId: getEventStats
+      parameters:
+        - name: hours
+          in: query
+          schema:
+            type: integer
+            default: 24
+      responses:
+        '200':
+          description: Event statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventStats'
+
+  # ==================== METRICS ====================
+  /metrics:
+    post:
+      tags: [Metrics]
+      summary: Register metric definition
+      operationId: createMetric
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMetricRequest'
+      responses:
+        '201':
+          description: Metric created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Metric'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+    
+    get:
+      tags: [Metrics]
+      summary: List metrics
+      operationId: listMetrics
+      parameters:
+        - name: metric_type
+          in: query
+          schema:
+            $ref: '#/components/schemas/MetricType'
+      responses:
+        '200':
+          description: List of metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetricList'
+
+  /metrics/{metric_key}:
+    parameters:
+      - $ref: '#/components/parameters/MetricKey'
+    
+    get:
+      tags: [Metrics]
+      summary: Get metric definition
+      operationId: getMetric
+      responses:
+        '200':
+          description: Metric details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MetricDetails'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    
+    patch:
+      tags: [Metrics]
+      summary: Update metric definition
+      operationId: updateMetric
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                description:
+                  type: string
+                direction:
+                  $ref: '#/components/schemas/MetricDirection'
+      responses:
+        '200':
+          description: Metric updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Metric'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==================== REPORTING ====================
+  /experiments/{experiment_id}/report:
+    parameters:
+      - $ref: '#/components/parameters/ExperimentId'
+    get:
+      tags: [Reporting]
+      summary: Get experiment report
+      operationId: getExperimentReport
+      parameters:
+        - name: start_date
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: end_date
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Experiment report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExperimentReport'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /experiments/{experiment_id}/timeline:
+    parameters:
+      - $ref: '#/components/parameters/ExperimentId'
+    get:
+      tags: [Reporting]
+      summary: Get experiment timeline
+      operationId: getExperimentTimeline
+      responses:
+        '200':
+          description: Timeline data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimelineData'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /experiments/{experiment_id}/attribution:
+    parameters:
+      - $ref: '#/components/parameters/ExperimentId'
+    get:
+      tags: [Reporting]
+      summary: Get attribution details
+      operationId: getAttributionDetails
+      parameters:
+        - name: subject_id
+          in: query
+          schema:
+            type: string
+        - name: decision_id
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Attribution details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttributionDetails'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==================== GUARDRAILS ====================
+  /experiments/{experiment_id}/guardrail-status:
+    parameters:
+      - $ref: '#/components/parameters/ExperimentId'
+    get:
+      tags: [Guardrails]
+      summary: Get guardrail status
+      operationId: getGuardrailStatus
+      responses:
+        '200':
+          description: Guardrail status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuardrailStatus'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /guardrails/breaches:
+    get:
+      tags: [Guardrails]
+      summary: Get guardrail breach history
+      operationId: getGuardrailBreaches
+      parameters:
+        - name: experiment_id
+          in: query
+          schema:
+            type: string
+        - name: hours
+          in: query
+          schema:
+            type: integer
+            default: 168
+      responses:
+        '200':
+          description: Breach history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BreachHistory'
+
+  # ==================== SYSTEM ====================
+  /health:
+    get:
+      tags: [System]
+      summary: Health check
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Healthy
+        '503':
+          description: Unhealthy
+
+  /ready:
+    get:
+      tags: [System]
+      summary: Readiness check
+      operationId: readinessCheck
+      responses:
+        '200':
+          description: Ready
+
+  /metrics-prometheus:
+    get:
+      tags: [System]
+      summary: Prometheus metrics
+      operationId: getMetrics
+      responses:
+        '200':
+          description: Metrics in Prometheus format
+          content:
+            text/plain:
+              schema:
+                type: string
+
+  /stats:
+    get:
+      tags: [System]
+      summary: Get system statistics
+      operationId: getSystemStats
+      responses:
+        '200':
+          description: System statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemStats'
+
+  /audit:
+    get:
+      tags: [System]
+      summary: Get audit log
+      operationId: getAuditLog
+      parameters:
+        - name: experiment_id
+          in: query
+          schema:
+            type: string
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: hours
+          in: query
+          schema:
+            type: integer
+            default: 24
+      responses:
+        '200':
+          description: Audit log entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLog'
+
+# ==================== COMPONENTS ====================
+components:
+  parameters:
+    FeatureKey:
+      name: feature_key
+      in: path
+      required: true
+      schema:
+        type: string
+      example: button_color
+    
+    ExperimentId:
+      name: experiment_id
+      in: path
+      required: true
+      schema:
+        type: string
+      example: exp-101
+    
+    MetricKey:
+      name: metric_key
+      in: path
+      required: true
+      schema:
+        type: string
+      example: purchase_rate
+
+  schemas:
+    # ========== FEATURE FLAGS ==========
+    CreateFeatureRequest:
+      type: object
+      required: [key, name, value_type, default_value]
+      properties:
+        key:
+          type: string
+          pattern: '^[a-z0-9_]+$'
+          example: button_color
+        name:
+          type: string
+          example: Цвет кнопки покупки
+        description:
+          type: string
+        value_type:
+          type: string
+          enum: [string, number, boolean, json]
+        default_value:
+          oneOf:
+            - type: string
+            - type: number
+            - type: boolean
+            - type: object
+          example: green
+        owner_team:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+
+    UpdateFeatureRequest:
+      type: object
+      properties:
+        default_value:
+          oneOf:
+            - type: string
+            - type: number
+            - type: boolean
+            - type: object
+        description:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+
+    FeatureFlag:
+      type: object
+      properties:
+        id:
+          type: string
+        key:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        value_type:
+          type: string
+        default_value:
+          oneOf:
+            - type: string
+            - type: number
+            - type: boolean
+            - type: object
+        owner_team:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [active, archived]
+
+    FeatureFlagDetails:
+      allOf:
+        - $ref: '#/components/schemas/FeatureFlag'
+        - type: object
+          properties:
+            active_experiments:
+              type: array
+              items:
+                type: object
+                properties:
+                  experiment_id:
+                    type: string
+                  experiment_name:
+                    type: string
+
+    FeatureFlagList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeatureFlag'
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+
+    # ========== EXPERIMENTS ==========
+    ExperimentStatus:
+      type: string
+      enum:
+        - draft
+        - pending_review
+        - approved
+        - active
+        - paused
+        - stopped
+        - concluded
+        - rejected
+
+    Variant:
+      type: object
+      required: [id, name, value, weight]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        value:
+          oneOf:
+            - type: string
+            - type: number
+            - type: boolean
+            - type: object
+        weight:
+          type: integer
+          minimum: 0
+          maximum: 100
+        is_control:
+          type: boolean
+          default: false
+
+    CreateExperimentRequest:
+      type: object
+      required: [name, feature_key, variants, allocation_percentage]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        feature_key:
+          type: string
+        owner:
+          type: string
+        hypothesis:
+          type: string
+        variants:
+          type: array
+          minItems: 2
+          items:
+            $ref: '#/components/schemas/Variant'
+        allocation_percentage:
+          type: integer
+          minimum: 1
+          maximum: 100
+        targeting_expression:
+          type: string
+          example: "country IN ['US', 'CA'] AND platform == 'mobile'"
+        primary_metrics:
+          type: array
+          items:
+            type: string
+        secondary_metrics:
+          type: array
+          items:
+            type: string
+        guardrail_expression:
+          type: string
+          example: "error_rate < 0.005 AND load_time_p95 < 3000"
+        conflict_domain:
+          type: string
+        start_date:
+          type: string
+          format: date-time
+        end_date:
+          type: string
+          format: date-time
+
+    UpdateExperimentRequest:
+      type: object
+      properties:
+        allocation_percentage:
+          type: integer
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Variant'
+
+    Experiment:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/ExperimentStatus'
+        feature_key:
+          type: string
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Variant'
+        allocation_percentage:
+          type: integer
+        targeting_expression:
+          type: string
+        guardrail_expression:
+          type: string
+        metrics:
+          type: object
+          properties:
+            primary:
+              type: array
+              items:
+                type: string
+            secondary:
+              type: array
+              items:
+                type: string
+        conflict_domain:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          type: string
+
+    ExperimentDetails:
+      allOf:
+        - $ref: '#/components/schemas/Experiment'
+        - type: object
+          properties:
+            lifecycle:
+              type: object
+              properties:
+                created_at:
+                  type: string
+                  format: date-time
+                submitted_at:
+                  type: string
+                  format: date-time
+                  nullable: true
+                approved_at:
+                  type: string
+                  format: date-time
+                  nullable: true
+                started_at:
+                  type: string
+                  format: date-time
+                  nullable: true
+                stopped_at:
+                  type: string
+                  format: date-time
+                  nullable: true
+                concluded_at:
+                  type: string
+                  format: date-time
+                  nullable: true
+            conflict_info:
+              type: object
+              properties:
+                conflict_domain:
+                  type: string
+                conflicting_experiments:
+                  type: array
+                  items:
+                    type: string
+
+    ExperimentList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Experiment'
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+
+    ExperimentSubmitted:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [pending_review]
+        submitted_at:
+          type: string
+          format: date-time
+        submitted_by:
+          type: string
+        reviewers:
+          type: array
+          items:
+            type: string
+        approval_threshold:
+          type: integer
+        approvals_count:
+          type: integer
+
+    ApprovalRequest:
+      type: object
+      required: [approver_id]
+      properties:
+        approver_id:
+          type: string
+        comment:
+          type: string
+
+    ExperimentApprovalStatus:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          $ref: '#/components/schemas/ExperimentStatus'
+        approval_threshold:
+          type: integer
+        approvals:
+          type: array
+          items:
+            type: object
+            properties:
+              approver_id:
+                type: string
+              comment:
+                type: string
+              approved_at:
+                type: string
+                format: date-time
+        approvals_count:
+          type: integer
+        approvals_remaining:
+          type: integer
+        status_changed_at:
+          type: string
+          format: date-time
+
+    ApprovalStatusDetails:
+      type: object
+      properties:
+        experiment_id:
+          type: string
+        status:
+          $ref: '#/components/schemas/ExperimentStatus'
+        approval_threshold:
+          type: integer
+        approvals_count:
+          type: integer
+        approvals_remaining:
+          type: integer
+        reviewers:
+          type: array
+          items:
+            type: object
+            properties:
+              approver_id:
+                type: string
+              status:
+                type: string
+                enum: [pending, approved, rejected]
+              comment:
+                type: string
+              reviewed_at:
+                type: string
+                format: date-time
+                nullable: true
+        review_history:
+          type: array
+          items:
+            type: object
+            properties:
+              action:
+                type: string
+              approver_id:
+                type: string
+              comment:
+                type: string
+              timestamp:
+                type: string
+                format: date-time
+
+    ExperimentRejected:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [rejected]
+        rejected_at:
+          type: string
+          format: date-time
+        rejected_by:
+          type: string
+        rejection_reason:
+          type: string
+
+    ExperimentChangesRequested:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [draft]
+        changes_requested_at:
+          type: string
+          format: date-time
+        changes_requested_by:
+          type: string
+        request_comment:
+          type: string
+
+    ExperimentStarted:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [active]
+        started_at:
+          type: string
+          format: date-time
+        started_by:
+          type: string
+
+    ExperimentPaused:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [paused]
+        paused_at:
+          type: string
+          format: date-time
+        pause_reason:
+          type: string
+
+    ExperimentResumed:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [active]
+        resumed_at:
+          type: string
+          format: date-time
+
+    ExperimentStopped:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [stopped]
+        stopped_at:
+          type: string
+          format: date-time
+        stop_reason:
+          type: string
+
+    ConcludeExperimentRequest:
+      type: object
+      required: [outcome, reasoning, decision_maker]
+      properties:
+        outcome:
+          type: string
+          enum: [rollout, rollback, no_effect]
+        winning_variant_id:
+          type: string
+        reasoning:
+          type: string
+        decision_maker:
+          type: string
+
+    ExperimentConcluded:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [concluded]
+        outcome:
+          type: string
+        winning_variant_id:
+          type: string
+        reasoning:
+          type: string
+        concluded_at:
+          type: string
+          format: date-time
+        concluded_by:
+          type: string
+
+    # ========== RUNTIME DECISION ==========
+    DecideRequest:
+      type: object
+      required: [feature_key, subject_id]
+      properties:
+        feature_key:
+          type: string
+        subject_id:
+          type: string
+        subject_attributes:
+          type: object
+          additionalProperties: true
+        fallback_value:
+          oneOf:
+            - type: string
+            - type: number
+            - type: boolean
+            - type: object
+
+    DecisionResponse:
+      type: object
+      properties:
+        decision_id:
+          type: string
+        feature_key:
+          type: string
+        value:
+          oneOf:
+            - type: string
+            - type: number
+            - type: boolean
+            - type: object
+        variant_id:
+          type: string
+          nullable: true
+        experiment_id:
+          type: string
+          nullable: true
+        experiment_name:
+          type: string
+          nullable: true
+        in_experiment:
+          type: boolean
+        reason:
+          type: string
+          enum:
+            - assigned_to_experiment
+            - no_active_experiment
+            - targeting_not_matched
+            - not_in_allocation_sample
+            - conflict_lost
+        conflict_info:
+          type: object
+          nullable: true
+          properties:
+            conflict_domain:
+              type: string
+            winning_experiment_id:
+              type: string
+
+    BulkDecideRequest:
+      type: object
+      required: [subject_id, features]
+      properties:
+        subject_id:
+          type: string
+        subject_attributes:
+          type: object
+        features:
+          type: array
+          items:
+            type: object
+            required: [feature_key]
+            properties:
+              feature_key:
+                type: string
+              fallback_value:
+                oneOf:
+                  - type: string
+                  - type: number
+                  - type: boolean
+                  - type: object
+
+    BulkDecisionResponse:
+      type: object
+      properties:
+        subject_id:
+          type: string
+        decisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/DecisionResponse'
+
+    # ========== EVENTS ==========
+    Event:
+      type: object
+      required: [event_type, subject_id, timestamp]
+      properties:
+        event_type:
+          type: string
+          enum: [exposure, conversion, diagnostic]
+        event_name:
+          type: string
+        subject_id:
+          type: string
+        decision_id:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        properties:
+          type: object
+        value:
+          type: number
+        idempotency_key:
+          type: string
+
+    EventAccepted:
+      type: object
+      properties:
+        event_id:
+          type: string
+        status:
+          type: string
+          enum: [accepted]
+
+    BatchEventResponse:
+      type: object
+      properties:
+        batch_id:
+          type: string
+        accepted:
+          type: integer
+        rejected:
+          type: integer
+
+    EventStats:
+      type: object
+      properties:
+        period_hours:
+          type: integer
+        events_received:
+          type: integer
+        events_processed:
+          type: integer
+        events_rejected:
+          type: integer
+        by_type:
+          type: object
+          additionalProperties:
+            type: integer
+
+    # ========== METRICS ==========
+    MetricType:
+      type: string
+      enum:
+        - conversion_rate
+        - count
+        - avg_value
+        - sum_value
+        - error_rate
+
+    MetricDirection:
+      type: string
+      enum: [increase, decrease]
+
+    CreateMetricRequest:
+      type: object
+      required: [key, name, metric_type, event_name, direction]
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        metric_type:
+          $ref: '#/components/schemas/MetricType'
+        event_name:
+          type: string
+        direction:
+          $ref: '#/components/schemas/MetricDirection'
+        owner_team:
+          type: string
+
+    Metric:
+      type: object
+      properties:
+        id:
+          type: string
+        key:
+          type: string
+        name:
+          type: string
+        metric_type:
+          $ref: '#/components/schemas/MetricType'
+        event_name:
+          type: string
+        direction:
+          $ref: '#/components/schemas/MetricDirection'
+        created_at:
+          type: string
+          format: date-time
+
+    MetricDetails:
+      allOf:
+        - $ref: '#/components/schemas/Metric'
+        - type: object
+          properties:
+            experiments_using:
+              type: integer
+
+    MetricList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Metric'
+
+    # ========== REPORTING ==========
+    ExperimentReport:
+      type: object
+      properties:
+        experiment_id:
+          type: string
+        experiment_name:
+          type: string
+        status:
+          $ref: '#/components/schemas/ExperimentStatus'
+        report_period:
+          type: object
+          properties:
+            start:
+              type: string
+              format: date-time
+            end:
+              type: string
+              format: date-time
+        variants_summary:
+          type: array
+          items:
+            type: object
+            properties:
+              variant_id:
+                type: string
+              variant_name:
+                type: string
+              is_control:
+                type: boolean
+              subjects_exposed:
+                type: integer
+              exposures_count:
+                type: integer
+        primary_metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/MetricResult'
+        secondary_metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/MetricResult'
+        guardrail_status:
+          $ref: '#/components/schemas/GuardrailStatus'
+        recommendation:
+          type: object
+          properties:
+            suggested_action:
+              type: string
+              enum: [rollout, rollback, no_effect]
+            winning_variant_id:
+              type: string
+            confidence:
+              type: string
+              enum: [low, medium, high]
+            reasoning:
+              type: string
+
+    MetricResult:
+      type: object
+      properties:
+        metric_key:
+          type: string
+        metric_name:
+          type: string
+        metric_type:
+          $ref: '#/components/schemas/MetricType'
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              variant_id:
+                type: string
+              value:
+                type: number
+              sample_size:
+                type: integer
+              lift_vs_control:
+                type: number
+              is_significant:
+                type: boolean
+
+    TimelineData:
+      type: object
+      properties:
+        metric_key:
+          type: string
+        experiment_id:
+          type: string
+        granularity:
+          type: string
+          enum: [hour, day, week]
+        data_points:
+          type: array
+          items:
+            type: object
+            properties:
+              timestamp:
+                type: string
+                format: date-time
+              variant_id:
+                type: string
+              value:
+                type: number
+              sample_size:
+                type: integer
+
+    AttributionDetails:
+      type: object
+      properties:
+        total_decisions:
+          type: integer
+        decisions_with_attribution:
+          type: integer
+        decisions_without_attribution:
+          type: integer
+
+    # ========== GUARDRAILS ==========
+    GuardrailStatus:
+      type: object
+      properties:
+        experiment_id:
+          type: string
+        guardrail_expression:
+          type: string
+        status:
+          type: string
+          enum: [passing, breached]
+        last_check_at:
+          type: string
+          format: date-time
+        next_check_at:
+          type: string
+          format: date-time
+        checks:
+          type: array
+          items:
+            type: object
+            properties:
+              metric_key:
+                type: string
+              current_value:
+                type: number
+              threshold:
+                type: number
+              operator:
+                type: string
+              status:
+                type: string
+                enum: [passing, breached]
+        breached_at:
+          type: string
+          format: date-time
+          nullable: true
+        action_taken:
+          type: string
+          nullable: true
+        experiment_status:
+          type: string
+          nullable: true
+
+    BreachHistory:
+      type: object
+      properties:
+        total_breaches:
+          type: integer
+        breaches:
+          type: array
+          items:
+            type: object
+            properties:
+              breach_id:
+                type: string
+              experiment_id:
+                type: string
+              experiment_name:
+                type: string
+              detected_at:
+                type: string
+                format: date-time
+              guardrail_expression:
+                type: string
+              breached_condition:
+                type: string
+              metric_value:
+                type: number
+              threshold_value:
+                type: number
+              action_taken:
+                type: string
+
+    # ========== SYSTEM ==========
+    SystemStats:
+      type: object
+      properties:
+        features_count:
+          type: integer
+        experiments:
+          type: object
+          properties:
+            total:
+              type: integer
+            active:
+              type: integer
+        events_24h:
+          type: integer
+
+    AuditLog:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              timestamp:
+                type: string
+                format: date-time
+              experiment_id:
+                type: string
+              action:
+                type: string
+              user_id:
+                type: string
+
+    # ========== ERRORS ==========
+    ValidationError:
+      type: object
+      properties:
+        error:
+          type: string
+          example: validation_failed
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              error:
+                type: string
+              message:
+                type: string
+
+    NotFoundError:
+      type: object
+      properties:
+        error:
+          type: string
+          example: not_found
+        message:
+          type: string
+
+  responses:
+    ValidationError:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationError'
+    
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/NotFoundError'
