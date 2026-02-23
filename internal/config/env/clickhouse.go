@@ -7,11 +7,12 @@ import (
 )
 
 type clickhouseEnvConfig struct {
-	Host     string `env:"CLICKHOUSE_HOST,required"`
-	Port     string `env:"CLICKHOUSE_PORT,required"`
-	User     string `env:"CLICKHOUSE_USER,required"`
-	Password string `env:"CLICKHOUSE_PASSWORD,required"`
-	Database string `env:"CLICKHOUSE_DB,required"`
+	Host          string `env:"CLICKHOUSE_HOST,required"`
+	Port          string `env:"CLICKHOUSE_PORT,required"`
+	User          string `env:"CLICKHOUSE_USER,required"`
+	Password      string `env:"CLICKHOUSE_PASSWORD,required"`
+	Database      string `env:"CLICKHOUSE_DB,required"`
+	MigrationsDir string `env:"CLICKHOUSE_MIGRATION_DIRECTORY,required"`
 }
 
 type clickhouseConfig struct {
@@ -42,4 +43,8 @@ func (cfg *clickhouseConfig) Password() string {
 
 func (cfg *clickhouseConfig) URI() string {
 	return fmt.Sprintf("%s:%s", cfg.raw.Host, cfg.raw.Port)
+}
+
+func (cfg *clickhouseConfig) MigrationsDir() string {
+	return cfg.raw.MigrationsDir
 }

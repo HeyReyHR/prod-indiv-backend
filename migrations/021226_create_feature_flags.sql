@@ -1,6 +1,7 @@
 -- +goose Up
+-- +goose StatementBegin
 CREATE TABLE feature_flags (
-    id VARCHAR(50) PRIMARY KEY,
+    id UUID PRIMARY KEY,
     key VARCHAR(100) NOT NULL UNIQUE,
     name VARCHAR(255) NOT NULL,
     description TEXT,
@@ -29,8 +30,11 @@ CREATE TRIGGER update_feature_flags_updated_at
     BEFORE UPDATE ON feature_flags
     FOR EACH ROW
     EXECUTE FUNCTION update_updated_at_column();
+-- +goose StatementEnd
 
-- +goose Down
+-- +goose Down
+-- +goose StatementBegin
 DROP TRIGGER IF EXISTS update_feature_flags_updated_at ON feature_flags;
 DROP FUNCTION IF EXISTS update_updated_at_column();
 DROP TABLE IF EXISTS feature_flags;
+-- +goose StatementEnd

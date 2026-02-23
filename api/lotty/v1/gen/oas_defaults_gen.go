@@ -3,9 +3,17 @@
 package lottyV1
 
 // setDefaults set default value of fields.
+func (s *EventCreate) setDefaults() {
+	{
+		val := bool(true)
+		s.RequiresExposure.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *Variant) setDefaults() {
 	{
 		val := bool(false)
-		s.IsControl.SetTo(val)
+		s.IsControl = val
 	}
 }

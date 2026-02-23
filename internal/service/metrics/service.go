@@ -5,11 +5,13 @@ import (
 )
 
 type service struct {
-	repository repository.MetricsRepository
+	repository      repository.MetricsRepository
+	eventRepository repository.EventLibraryRepository
 }
 
-func NewService(repository repository.MetricsRepository) *service {
+func NewService(repository repository.MetricsRepository, eventRepository repository.EventLibraryRepository) *service {
 	return &service{
-		repository: repository,
+		repository:      repository,
+		eventRepository: eventRepository,
 	}
 }

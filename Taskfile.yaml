@@ -14,6 +14,8 @@ vars:
   GOFUMPT: '{{.BIN_DIR}}/gofumpt'
   OGEN: '{{.BIN_DIR}}/ogen'
   MOCKERY: "{{.BIN_DIR}}/mockery"
+  COVERAGE_DIR: '{{.ROOT_DIR}}/coverage'
+  COVERAGE_FILE: total.out
 
   MODULES: .
 
@@ -83,7 +85,7 @@ tasks:
         for module in {{.MODULES}}; do
           if [ -d "$module" ]; then
             echo "🎯 Sorting imports in $module"
-            find $module -type f -name '*.go' ! -path '*/mocks/*' -exec {{.GCI}} write -s standard -s default -s "prefix(github.com/HeyReyHR/twitch-clone)" {} +
+            find $module -type f -name '*.go' ! -path '*/mocks/*' -exec {{.GCI}} write -s standard -s default -s "prefix(github.com/HeyReyHR/app)" {} +
           fi
         done
 
@@ -163,7 +165,57 @@ tasks:
       - |
         echo '🧪 Generating mocks...'
         {{.MOCKERY}}
+  test-coverage:
+    desc: "Run tests with coverage; show per-package breakdown and two totals"
+    cmds:
+      - |
+        echo "🧪 Running tests with coverage..."
+        rm -rf {{.COVERAGE_DIR}}
+        mkdir -p {{.COVERAGE_DIR}}
 
+        ERR=0
+
+        ALL_PKGS=$(go list ./internal/service/... ./internal/repository/... 2>/dev/null \
+          | grep -vE '/(mocks|testdata)$')
+
+        TESTED_PKGS=$(echo "$ALL_PKGS" | while read pkg; do
+          dir=$(go list -f '{{`{{.Dir}}`}}' "$pkg" 2>/dev/null)
+          if ls "$dir"/*_test.go > /dev/null 2>&1; then echo "$pkg"; fi
+        done)
+
+        # Run each package separately (no -coverpkg sprawl)
+        echo
+        echo "📊 Coverage per package (all):"
+        for pkg in $ALL_PKGS; do
+          dir=$(go list -f '{{`{{.Dir}}`}}' "$pkg" 2>/dev/null)
+          if ls "$dir"/*_test.go > /dev/null 2>&1; then
+            safe=$(echo "$pkg" | tr '/' '_')
+            outfile={{.COVERAGE_DIR}}/${safe}.out
+            go test -coverprofile="$outfile" -covermode=atomic "$pkg" > /dev/null 2>&1 || ERR=1
+            pct=$(go tool cover -func="$outfile" 2>/dev/null | tail -n1 | awk '{print $NF}')
+            printf "  ✅ %-55s %s\n" "$pkg" "$pct"
+          else
+            printf "  ⬜ %-55s %s\n" "$pkg" "no tests"
+          fi
+        done
+
+        if [ $ERR -ne 0 ]; then
+          echo "❌ Some tests failed"
+          exit $ERR
+        fi
+
+        # Merge profiles of tested packages only
+        {
+          echo "mode: atomic"
+          find {{.COVERAGE_DIR}} -type f -name '*.out' ! -name '{{.COVERAGE_FILE}}' \
+            -exec grep -h -v "^mode:" {} +
+        } > {{.COVERAGE_DIR}}/{{.COVERAGE_FILE}}
+
+        echo
+        TESTED_COUNT=$(echo "$TESTED_PKGS" | grep -c .)
+        ALL_COUNT=$(echo "$ALL_PKGS" | grep -c .)
+        echo "🧾 Total (tested packages only, $TESTED_COUNT/$ALL_COUNT):"
+        go tool cover -func={{.COVERAGE_DIR}}/{{.COVERAGE_FILE}} | tail -n1
   test:
     desc: "Runs unit tests"
     cmds:

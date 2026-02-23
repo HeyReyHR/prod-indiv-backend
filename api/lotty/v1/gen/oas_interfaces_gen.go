@@ -9,6 +9,14 @@ type ArchiveFeatureRes interface {
 	archiveFeatureRes()
 }
 
+type ArchiveMetricRes interface {
+	archiveMetricRes()
+}
+
+type ChangeUserRoleRes interface {
+	changeUserRoleRes()
+}
+
 type ConcludeExperimentRes interface {
 	concludeExperimentRes()
 }
@@ -25,6 +33,10 @@ type CreateMetricRes interface {
 	createMetricRes()
 }
 
+type CreateUserRes interface {
+	createUserRes()
+}
+
 type DecideBulkRes interface {
 	decideBulkRes()
 }
@@ -33,12 +45,44 @@ type DecideRes interface {
 	decideRes()
 }
 
+type DeleteUserRes interface {
+	deleteUserRes()
+}
+
+type EventLibraryGetRes interface {
+	eventLibraryGetRes()
+}
+
+type EventLibraryIDDeleteRes interface {
+	eventLibraryIDDeleteRes()
+}
+
+type EventLibraryIDGetRes interface {
+	eventLibraryIDGetRes()
+}
+
+type EventLibraryPostRes interface {
+	eventLibraryPostRes()
+}
+
 type GetApprovalStatusRes interface {
 	getApprovalStatusRes()
 }
 
+type GetApproverGroupRes interface {
+	getApproverGroupRes()
+}
+
 type GetAttributionDetailsRes interface {
 	getAttributionDetailsRes()
+}
+
+type GetAuditLogRes interface {
+	getAuditLogRes()
+}
+
+type GetEventStatsRes interface {
+	getEventStatsRes()
 }
 
 type GetExperimentReportRes interface {
@@ -57,6 +101,10 @@ type GetFeatureRes interface {
 	getFeatureRes()
 }
 
+type GetGuardrailBreachesRes interface {
+	getGuardrailBreachesRes()
+}
+
 type GetGuardrailStatusRes interface {
 	getGuardrailStatusRes()
 }
@@ -65,8 +113,36 @@ type GetMetricRes interface {
 	getMetricRes()
 }
 
+type GetSystemStatsRes interface {
+	getSystemStatsRes()
+}
+
+type GetUserRes interface {
+	getUserRes()
+}
+
 type HealthCheckRes interface {
 	healthCheckRes()
+}
+
+type ListExperimentsRes interface {
+	listExperimentsRes()
+}
+
+type ListFeaturesRes interface {
+	listFeaturesRes()
+}
+
+type ListMetricsRes interface {
+	listMetricsRes()
+}
+
+type ListUsersRes interface {
+	listUsersRes()
+}
+
+type LoginRes interface {
+	loginRes()
 }
 
 type PauseExperimentRes interface {
@@ -75,6 +151,10 @@ type PauseExperimentRes interface {
 
 type RejectExperimentRes interface {
 	rejectExperimentRes()
+}
+
+type ReopenExperimentRes interface {
+	reopenExperimentRes()
 }
 
 type RequestChangesRes interface {
@@ -87,6 +167,10 @@ type ResumeExperimentRes interface {
 
 type SendEventRes interface {
 	sendEventRes()
+}
+
+type SetApproverGroupRes interface {
+	setApproverGroupRes()
 }
 
 type StartExperimentRes interface {

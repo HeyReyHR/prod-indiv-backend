@@ -25,8 +25,6 @@ var defaultDSLVariables = map[string][]cel.Variable{
 		{Name: "is_premium", Type: "bool"},
 	},
 	"guardrail": {
-		{Name: "error_rate", Type: "double"},
-		{Name: "load_time_p95", Type: "double"},
-		{Name: "conversion_rate", Type: "double"},
+		{Name: "metrics", Type: "map_metrics"},
 	},
 }

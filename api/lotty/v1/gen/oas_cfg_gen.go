@@ -19,6 +19,7 @@ import (
 var regexMap = map[string]ogenregex.Regexp{
 	"^[a-z0-9_]+$": ogenregex.MustCompile("^[a-z0-9_]+$"),
 }
+
 var (
 	// Allocate option closure once.
 	clientSpanKind = trace.WithSpanKind(trace.SpanKindClient)

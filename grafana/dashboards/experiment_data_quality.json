@@ -1,0 +1,210 @@
+{
+  "id": null,
+  "uid": "exp-data-quality",
+  "title": "Experiment Data Quality (8.2)",
+  "tags": ["experiment", "quality", "lotty"],
+  "timezone": "browser",
+  "schemaVersion": 36,
+  "version": 1,
+  "refresh": "30s",
+  "time": {"from": "now-24h", "to": "now"},
+  "timepicker": {
+    "refresh_intervals": ["10s", "30s", "1m", "5m", "15m", "30m", "1h", "6h", "1d"]
+  },
+  "editable": true,
+  "graphTooltip": 1,
+  "links": [],
+  "annotations": {"list": []},
+  "templating": {
+    "list": [
+      {
+        "name": "experiment_id",
+        "label": "Experiment",
+        "type": "query",
+        "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+        "query": "SELECT DISTINCT experiment_id FROM analytics.events WHERE experiment_id != '' ORDER BY experiment_id",
+        "refresh": 2,
+        "sort": 0,
+        "multi": false,
+        "includeAll": false,
+        "hide": 0,
+        "current": {}
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Accepted Events",
+      "type": "stat",
+      "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "targets": [{
+        "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+        "rawSql": "SELECT count() as value FROM analytics.events WHERE experiment_id = '${experiment_id}' AND $__timeFilter(occurred_at)",
+        "format": 1,
+        "refId": "A"
+      }],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "background", "graphMode": "none", "textMode": "auto"},
+      "fieldConfig": {"defaults": {"unit": "short", "color": {"mode": "fixed", "fixedColor": "blue"}}}
+    },
+    {
+      "id": 2,
+      "title": "Rejected Events",
+      "type": "stat",
+      "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "targets": [{
+        "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+        "rawSql": "SELECT count() as value FROM analytics.rejected_events WHERE experiment_id = '${experiment_id}' AND $__timeFilter(received_at)",
+        "format": 1,
+        "refId": "A"
+      }],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "background", "graphMode": "none"},
+      "fieldConfig": {"defaults": {"unit": "short", "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 10}, {"color": "red", "value": 100}]}}}
+    },
+    {
+      "id": 3,
+      "title": "Rejection Rate",
+      "description": "Rejected / (Accepted + Rejected) × 100%",
+      "type": "stat",
+      "gridPos": {"h": 4, "w": 6, "x": 12, "y": 0},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "targets": [{
+        "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+        "rawSql": "SELECT round(rej.c / greatest(acc.c + rej.c, 1) * 100, 2) as value FROM (SELECT count() as c FROM analytics.events WHERE experiment_id = '${experiment_id}' AND $__timeFilter(occurred_at)) acc, (SELECT count() as c FROM analytics.rejected_events WHERE experiment_id = '${experiment_id}' AND $__timeFilter(received_at)) rej",
+        "format": 1,
+        "refId": "A"
+      }],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "background", "graphMode": "none"},
+      "fieldConfig": {"defaults": {"unit": "percent", "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 5}, {"color": "red", "value": 20}]}}}
+    },
+    {
+      "id": 4,
+      "title": "Attribution Rate",
+      "description": "% of conversion events linked to a decision_id",
+      "type": "stat",
+      "gridPos": {"h": 4, "w": 6, "x": 18, "y": 0},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "targets": [{
+        "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+        "rawSql": "SELECT round(countIf(decision_id != '') / greatest(count(), 1) * 100, 2) as value FROM analytics.events WHERE experiment_id = '${experiment_id}' AND category != 'exposure' AND $__timeFilter(occurred_at)",
+        "format": 1,
+        "refId": "A"
+      }],
+      "options": {"reduceOptions": {"calcs": ["lastNotNull"]}, "colorMode": "background", "graphMode": "none"},
+      "fieldConfig": {"defaults": {"unit": "percent", "color": {"mode": "thresholds"}, "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "yellow", "value": 70}, {"color": "green", "value": 90}]}}}
+    },
+    {
+      "id": 5,
+      "title": "Top Rejection Reasons",
+      "description": "Why events are rejected — top causes of data loss",
+      "type": "barchart",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "targets": [{
+        "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+        "rawSql": "SELECT reason, count() as count FROM analytics.rejected_events WHERE experiment_id = '${experiment_id}' AND $__timeFilter(received_at) GROUP BY reason ORDER BY count DESC LIMIT 10",
+        "format": 1,
+        "refId": "A"
+      }],
+      "options": {"xField": "reason", "orientation": "horizontal", "fillOpacity": 80, "tooltip": {"mode": "single"}},
+      "fieldConfig": {"defaults": {"unit": "short", "color": {"mode": "fixed", "fixedColor": "red"}}}
+    },
+    {
+      "id": 6,
+      "title": "Rejected Events Over Time by Reason",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 4},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "targets": [{
+        "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+        "rawSql": "SELECT toStartOfHour(received_at) as time, reason, count() as count FROM analytics.rejected_events WHERE experiment_id = '${experiment_id}' AND $__timeFilter(received_at) GROUP BY time, reason ORDER BY time",
+        "format": 0,
+        "refId": "A"
+      }],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "short", "custom": {"lineWidth": 2, "fillOpacity": 10}}}
+    },
+    {
+      "id": 7,
+      "title": "Accepted Events by Category Over Time",
+      "description": "Shows event flow: exposure → conversion → diagnostic",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "targets": [{
+        "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+        "rawSql": "SELECT toStartOfHour(occurred_at) as time, category, count() as count FROM analytics.events WHERE experiment_id = '${experiment_id}' AND $__timeFilter(occurred_at) GROUP BY time, category ORDER BY time",
+        "format": 0,
+        "refId": "A"
+      }],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "short", "custom": {"lineWidth": 2, "fillOpacity": 15}}}
+    },
+    {
+      "id": 8,
+      "title": "Event Delivery Latency (avg seconds)",
+      "description": "received_at − occurred_at: detect clock skew or ingestion lag",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "targets": [{
+        "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+        "rawSql": "SELECT toStartOfHour(occurred_at) as time, avg(toUnixTimestamp64Milli(received_at) - toUnixTimestamp64Milli(occurred_at)) / 1000 as avg_latency_s, quantile(0.95)(toUnixTimestamp64Milli(received_at) - toUnixTimestamp64Milli(occurred_at)) / 1000 as p95_latency_s FROM analytics.events WHERE experiment_id = '${experiment_id}' AND $__timeFilter(occurred_at) GROUP BY time ORDER BY time",
+        "format": 0,
+        "refId": "A"
+      }],
+      "options": {"tooltip": {"mode": "multi"}, "legend": {"displayMode": "list", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "s", "custom": {"lineWidth": 2, "fillOpacity": 10}}}
+    },
+    {
+      "id": 9,
+      "title": "Traffic Distribution by Variant (actual vs expected)",
+      "description": "Actual unique subjects per variant. Traffic skew: if distribution diverges from variant weights, investigate SRE issues.",
+      "type": "barchart",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 20},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "targets": [{
+        "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+        "rawSql": "SELECT variant_id, countDistinct(subject_id) as unique_subjects FROM analytics.events WHERE experiment_id = '${experiment_id}' AND category = 'exposure' GROUP BY variant_id ORDER BY variant_id",
+        "format": 1,
+        "refId": "A"
+      }],
+      "options": {"xField": "variant_id", "orientation": "auto", "fillOpacity": 80, "tooltip": {"mode": "single"}},
+      "fieldConfig": {"defaults": {"unit": "short", "color": {"mode": "palette-classic"}}}
+    },
+    {
+      "id": 10,
+      "title": "Attribution Completeness Over Time",
+      "description": "% of non-exposure events per hour that carry a valid decision_id",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 20},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "targets": [{
+        "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+        "rawSql": "SELECT toStartOfHour(occurred_at) as time, round(countIf(decision_id != '') / greatest(count(), 1) * 100, 2) as attribution_rate_pct FROM analytics.events WHERE experiment_id = '${experiment_id}' AND category != 'exposure' AND $__timeFilter(occurred_at) GROUP BY time ORDER BY time",
+        "format": 0,
+        "refId": "A"
+      }],
+      "options": {"tooltip": {"mode": "single"}, "legend": {"displayMode": "list", "placement": "bottom"}},
+      "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100, "custom": {"lineWidth": 2, "fillOpacity": 15}, "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "yellow", "value": 70}, {"color": "green", "value": 90}]}, "color": {"mode": "thresholds"}}}
+    },
+    {
+      "id": 11,
+      "title": "Rejected Events — Raw Log",
+      "description": "Recent rejected events with reasons for investigation",
+      "type": "table",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 28},
+      "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+      "targets": [{
+        "datasource": {"type": "grafana-clickhouse-datasource", "uid": "clickhouse"},
+        "rawSql": "SELECT received_at, event_name, experiment_id, reason FROM analytics.rejected_events WHERE experiment_id = '${experiment_id}' AND $__timeFilter(received_at) ORDER BY received_at DESC LIMIT 100",
+        "format": 1,
+        "refId": "A"
+      }],
+      "options": {"sortBy": [{"displayName": "received_at", "desc": true}]},
+      "fieldConfig": {"defaults": {"custom": {"displayMode": "auto"}}}
+    }
+  ]
+}

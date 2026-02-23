@@ -11,6 +11,7 @@ import (
 	"github.com/go-faster/errors"
 	"github.com/ogen-go/ogen/conv"
 	ht "github.com/ogen-go/ogen/http"
+	"github.com/ogen-go/ogen/ogenerrors"
 	"github.com/ogen-go/ogen/otelogen"
 	"github.com/ogen-go/ogen/uri"
 	"go.opentelemetry.io/otel/attribute"
@@ -32,22 +33,34 @@ type Invoker interface {
 	// Approve experiment.
 	//
 	// POST /experiments/{experiment_id}/approve
-	ApproveExperiment(ctx context.Context, request *ApprovalRequest, params ApproveExperimentParams) (ApproveExperimentRes, error)
+	ApproveExperiment(ctx context.Context, request *ApproveExperimentReq, params ApproveExperimentParams) (ApproveExperimentRes, error)
 	// ArchiveFeature invokes archiveFeature operation.
 	//
 	// Archive feature flag.
 	//
 	// DELETE /features/{feature_key}
 	ArchiveFeature(ctx context.Context, params ArchiveFeatureParams) (ArchiveFeatureRes, error)
+	// ArchiveMetric invokes archiveMetric operation.
+	//
+	// Archive metric.
+	//
+	// DELETE /metrics/{metric_key}
+	ArchiveMetric(ctx context.Context, params ArchiveMetricParams) (ArchiveMetricRes, error)
+	// ChangeUserRole invokes changeUserRole operation.
+	//
+	// Change user role (Admin only).
+	//
+	// PATCH /users/{user_id}/role
+	ChangeUserRole(ctx context.Context, request *ChangeUserRoleReq, params ChangeUserRoleParams) (ChangeUserRoleRes, error)
 	// ConcludeExperiment invokes concludeExperiment operation.
 	//
-	// Conclude experiment.
+	// Conclude the experiment and record the outcome.
 	//
 	// POST /experiments/{experiment_id}/conclude
 	ConcludeExperiment(ctx context.Context, request *ConcludeExperimentRequest, params ConcludeExperimentParams) (ConcludeExperimentRes, error)
 	// CreateExperiment invokes createExperiment operation.
 	//
-	// Create experiment.
+	// Create a new experiment.
 	//
 	// POST /experiments
 	CreateExperiment(ctx context.Context, request *CreateExperimentRequest) (CreateExperimentRes, error)
@@ -63,6 +76,12 @@ type Invoker interface {
 	//
 	// POST /metrics
 	CreateMetric(ctx context.Context, request *CreateMetricRequest) (CreateMetricRes, error)
+	// CreateUser invokes createUser operation.
+	//
+	// Create user (Admin only).
+	//
+	// POST /users
+	CreateUser(ctx context.Context, request *CreateUserRequest) (CreateUserRes, error)
 	// Decide invokes decide operation.
 	//
 	// Get assignment decision.
@@ -75,12 +94,48 @@ type Invoker interface {
 	//
 	// POST /decide/bulk
 	DecideBulk(ctx context.Context, request *BulkDecideRequest) (DecideBulkRes, error)
+	// DeleteUser invokes deleteUser operation.
+	//
+	// Delete user (Admin only).
+	//
+	// DELETE /users/{user_id}
+	DeleteUser(ctx context.Context, params DeleteUserParams) (DeleteUserRes, error)
+	// EventLibraryGet invokes eventLibraryGet operation.
+	//
+	// Event list with filters.
+	//
+	// GET /event-library
+	EventLibraryGet(ctx context.Context, params EventLibraryGetParams) (EventLibraryGetRes, error)
+	// EventLibraryIDDelete invokes eventLibraryIDDelete operation.
+	//
+	// Archive event.
+	//
+	// DELETE /event-library/{id}
+	EventLibraryIDDelete(ctx context.Context, params EventLibraryIDDeleteParams) (EventLibraryIDDeleteRes, error)
+	// EventLibraryIDGet invokes eventLibraryIDGet operation.
+	//
+	// Get event by ID.
+	//
+	// GET /event-library/{id}
+	EventLibraryIDGet(ctx context.Context, params EventLibraryIDGetParams) (EventLibraryIDGetRes, error)
+	// EventLibraryPost invokes eventLibraryPost operation.
+	//
+	// Create new event.
+	//
+	// POST /event-library
+	EventLibraryPost(ctx context.Context, request *EventCreate) (EventLibraryPostRes, error)
 	// GetApprovalStatus invokes getApprovalStatus operation.
 	//
-	// Get approval status.
+	// Get the current approval status.
 	//
 	// GET /experiments/{experiment_id}/approvals
 	GetApprovalStatus(ctx context.Context, params GetApprovalStatusParams) (GetApprovalStatusRes, error)
+	// GetApproverGroup invokes getApproverGroup operation.
+	//
+	// Get approver group for experimenter.
+	//
+	// GET /users/{user_id}/approver-group
+	GetApproverGroup(ctx context.Context, params GetApproverGroupParams) (GetApproverGroupRes, error)
 	// GetAttributionDetails invokes getAttributionDetails operation.
 	//
 	// Get attribution details.
@@ -92,13 +147,13 @@ type Invoker interface {
 	// Get audit log.
 	//
 	// GET /audit
-	GetAuditLog(ctx context.Context, params GetAuditLogParams) (*AuditLog, error)
+	GetAuditLog(ctx context.Context, params GetAuditLogParams) (GetAuditLogRes, error)
 	// GetEventStats invokes getEventStats operation.
 	//
 	// Get event statistics.
 	//
 	// GET /events/stats
-	GetEventStats(ctx context.Context, params GetEventStatsParams) (*EventStats, error)
+	GetEventStats(ctx context.Context, params GetEventStatsParams) (GetEventStatsRes, error)
 	// GetExperiment invokes getExperiment operation.
 	//
 	// Get experiment details.
@@ -128,7 +183,7 @@ type Invoker interface {
 	// Get guardrail breach history.
 	//
 	// GET /guardrails/breaches
-	GetGuardrailBreaches(ctx context.Context, params GetGuardrailBreachesParams) (*BreachHistory, error)
+	GetGuardrailBreaches(ctx context.Context, params GetGuardrailBreachesParams) (GetGuardrailBreachesRes, error)
 	// GetGuardrailStatus invokes getGuardrailStatus operation.
 	//
 	// Get guardrail status.
@@ -141,18 +196,18 @@ type Invoker interface {
 	//
 	// GET /metrics/{metric_key}
 	GetMetric(ctx context.Context, params GetMetricParams) (GetMetricRes, error)
-	// GetMetrics invokes getMetrics operation.
-	//
-	// Prometheus metrics.
-	//
-	// GET /metrics-prometheus
-	GetMetrics(ctx context.Context) (GetMetricsOK, error)
 	// GetSystemStats invokes getSystemStats operation.
 	//
 	// Get system statistics.
 	//
 	// GET /stats
-	GetSystemStats(ctx context.Context) (*SystemStats, error)
+	GetSystemStats(ctx context.Context) (GetSystemStatsRes, error)
+	// GetUser invokes getUser operation.
+	//
+	// Get user details.
+	//
+	// GET /users/{user_id}
+	GetUser(ctx context.Context, params GetUserParams) (GetUserRes, error)
 	// HealthCheck invokes healthCheck operation.
 	//
 	// Health check.
@@ -164,25 +219,37 @@ type Invoker interface {
 	// List experiments.
 	//
 	// GET /experiments
-	ListExperiments(ctx context.Context, params ListExperimentsParams) (*ExperimentList, error)
+	ListExperiments(ctx context.Context, params ListExperimentsParams) (ListExperimentsRes, error)
 	// ListFeatures invokes listFeatures operation.
 	//
 	// List feature flags.
 	//
 	// GET /features
-	ListFeatures(ctx context.Context, params ListFeaturesParams) (*FeatureFlagList, error)
+	ListFeatures(ctx context.Context, params ListFeaturesParams) (ListFeaturesRes, error)
 	// ListMetrics invokes listMetrics operation.
 	//
 	// List metrics.
 	//
 	// GET /metrics
-	ListMetrics(ctx context.Context, params ListMetricsParams) (*MetricList, error)
+	ListMetrics(ctx context.Context, params ListMetricsParams) (ListMetricsRes, error)
+	// ListUsers invokes listUsers operation.
+	//
+	// List users.
+	//
+	// GET /users
+	ListUsers(ctx context.Context, params ListUsersParams) (ListUsersRes, error)
+	// Login invokes login operation.
+	//
+	// User login.
+	//
+	// POST /auth/login
+	Login(ctx context.Context, request *LoginRequest) (LoginRes, error)
 	// PauseExperiment invokes pauseExperiment operation.
 	//
-	// Pause experiment.
+	// Pause the experiment.
 	//
 	// POST /experiments/{experiment_id}/pause
-	PauseExperiment(ctx context.Context, request *PauseExperimentReq, params PauseExperimentParams) (PauseExperimentRes, error)
+	PauseExperiment(ctx context.Context, request OptPauseExperimentReq, params PauseExperimentParams) (PauseExperimentRes, error)
 	// ReadinessCheck invokes readinessCheck operation.
 	//
 	// Readiness check.
@@ -195,18 +262,24 @@ type Invoker interface {
 	//
 	// POST /experiments/{experiment_id}/reject
 	RejectExperiment(ctx context.Context, request *RejectExperimentReq, params RejectExperimentParams) (RejectExperimentRes, error)
+	// ReopenExperiment invokes reopenExperiment operation.
+	//
+	// Reopen a rejected experiment back to draft.
+	//
+	// POST /experiments/{experiment_id}/reopen
+	ReopenExperiment(ctx context.Context, params ReopenExperimentParams) (ReopenExperimentRes, error)
 	// RequestChanges invokes requestChanges operation.
 	//
-	// Request changes to experiment.
+	// Request changes to the experiment.
 	//
 	// POST /experiments/{experiment_id}/request-changes
 	RequestChanges(ctx context.Context, request *RequestChangesReq, params RequestChangesParams) (RequestChangesRes, error)
 	// ResumeExperiment invokes resumeExperiment operation.
 	//
-	// Resume experiment.
+	// Resume a paused experiment.
 	//
 	// POST /experiments/{experiment_id}/resume
-	ResumeExperiment(ctx context.Context, params ResumeExperimentParams) (ResumeExperimentRes, error)
+	ResumeExperiment(ctx context.Context, request OptResumeExperimentReq, params ResumeExperimentParams) (ResumeExperimentRes, error)
 	// SendEvent invokes sendEvent operation.
 	//
 	// Send event.
@@ -219,15 +292,21 @@ type Invoker interface {
 	//
 	// POST /events/batch
 	SendEventsBatch(ctx context.Context, request *SendEventsBatchReq) (*BatchEventResponse, error)
+	// SetApproverGroup invokes setApproverGroup operation.
+	//
+	// Set approver group for experimenter (Admin only).
+	//
+	// PUT /users/{user_id}/approver-group
+	SetApproverGroup(ctx context.Context, request *SetApproverGroupReq, params SetApproverGroupParams) (SetApproverGroupRes, error)
 	// StartExperiment invokes startExperiment operation.
 	//
-	// Start experiment.
+	// Start the experiment.
 	//
 	// POST /experiments/{experiment_id}/start
-	StartExperiment(ctx context.Context, request *StartExperimentReq, params StartExperimentParams) (StartExperimentRes, error)
+	StartExperiment(ctx context.Context, params StartExperimentParams) (StartExperimentRes, error)
 	// StopExperiment invokes stopExperiment operation.
 	//
-	// Stop experiment.
+	// Stop the experiment permanently.
 	//
 	// POST /experiments/{experiment_id}/stop
 	StopExperiment(ctx context.Context, request *StopExperimentReq, params StopExperimentParams) (StopExperimentRes, error)
@@ -236,10 +315,10 @@ type Invoker interface {
 	// Submit experiment for review.
 	//
 	// POST /experiments/{experiment_id}/submit
-	SubmitExperiment(ctx context.Context, request *SubmitExperimentReq, params SubmitExperimentParams) (SubmitExperimentRes, error)
+	SubmitExperiment(ctx context.Context, params SubmitExperimentParams) (SubmitExperimentRes, error)
 	// UpdateExperiment invokes updateExperiment operation.
 	//
-	// Update experiment (DRAFT only).
+	// Update an existing experiment (Draft only).
 	//
 	// PATCH /experiments/{experiment_id}
 	UpdateExperiment(ctx context.Context, request *UpdateExperimentRequest, params UpdateExperimentParams) (UpdateExperimentRes, error)
@@ -260,6 +339,7 @@ type Invoker interface {
 // Client implements OAS client.
 type Client struct {
 	serverURL *url.URL
+	sec       SecuritySource
 	baseClient
 }
 
@@ -268,7 +348,7 @@ var _ Handler = struct {
 }{}
 
 // NewClient initializes new Client defined by OAS.
-func NewClient(serverURL string, opts ...ClientOption) (*Client, error) {
+func NewClient(serverURL string, sec SecuritySource, opts ...ClientOption) (*Client, error) {
 	u, err := url.Parse(serverURL)
 	if err != nil {
 		return nil, err
@@ -281,6 +361,7 @@ func NewClient(serverURL string, opts ...ClientOption) (*Client, error) {
 	}
 	return &Client{
 		serverURL:  u,
+		sec:        sec,
 		baseClient: c,
 	}, nil
 }
@@ -305,12 +386,12 @@ func (c *Client) requestURL(ctx context.Context) *url.URL {
 // Approve experiment.
 //
 // POST /experiments/{experiment_id}/approve
-func (c *Client) ApproveExperiment(ctx context.Context, request *ApprovalRequest, params ApproveExperimentParams) (ApproveExperimentRes, error) {
+func (c *Client) ApproveExperiment(ctx context.Context, request *ApproveExperimentReq, params ApproveExperimentParams) (ApproveExperimentRes, error) {
 	res, err := c.sendApproveExperiment(ctx, request, params)
 	return res, err
 }
 
-func (c *Client) sendApproveExperiment(ctx context.Context, request *ApprovalRequest, params ApproveExperimentParams) (res ApproveExperimentRes, err error) {
+func (c *Client) sendApproveExperiment(ctx context.Context, request *ApproveExperimentReq, params ApproveExperimentParams) (res ApproveExperimentRes, err error) {
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("approveExperiment"),
 		semconv.HTTPRequestMethodKey.String("POST"),
@@ -357,7 +438,7 @@ func (c *Client) sendApproveExperiment(ctx context.Context, request *ApprovalReq
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.ExperimentID))
+			return e.EncodeValue(conv.UUIDToString(params.ExperimentID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -377,6 +458,39 @@ func (c *Client) sendApproveExperiment(ctx context.Context, request *ApprovalReq
 	}
 	if err := encodeApproveExperimentRequest(request, r); err != nil {
 		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, ApproveExperimentOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"
@@ -470,6 +584,39 @@ func (c *Client) sendArchiveFeature(ctx context.Context, params ArchiveFeaturePa
 		return res, errors.Wrap(err, "create request")
 	}
 
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, ArchiveFeatureOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
 	stage = "SendRequest"
 	resp, err := c.cfg.Client.Do(r)
 	if err != nil {
@@ -486,9 +633,261 @@ func (c *Client) sendArchiveFeature(ctx context.Context, params ArchiveFeaturePa
 	return result, nil
 }
 
+// ArchiveMetric invokes archiveMetric operation.
+//
+// Archive metric.
+//
+// DELETE /metrics/{metric_key}
+func (c *Client) ArchiveMetric(ctx context.Context, params ArchiveMetricParams) (ArchiveMetricRes, error) {
+	res, err := c.sendArchiveMetric(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendArchiveMetric(ctx context.Context, params ArchiveMetricParams) (res ArchiveMetricRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("archiveMetric"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/metrics/{metric_key}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ArchiveMetricOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/metrics/"
+	{
+		// Encode "metric_key" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "metric_key",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.MetricKey))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, ArchiveMetricOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeArchiveMetricResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ChangeUserRole invokes changeUserRole operation.
+//
+// Change user role (Admin only).
+//
+// PATCH /users/{user_id}/role
+func (c *Client) ChangeUserRole(ctx context.Context, request *ChangeUserRoleReq, params ChangeUserRoleParams) (ChangeUserRoleRes, error) {
+	res, err := c.sendChangeUserRole(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendChangeUserRole(ctx context.Context, request *ChangeUserRoleReq, params ChangeUserRoleParams) (res ChangeUserRoleRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("changeUserRole"),
+		semconv.HTTPRequestMethodKey.String("PATCH"),
+		semconv.URLTemplateKey.String("/users/{user_id}/role"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ChangeUserRoleOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/users/"
+	{
+		// Encode "user_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "user_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.UUIDToString(params.UserID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/role"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PATCH", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeChangeUserRoleRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, ChangeUserRoleOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeChangeUserRoleResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ConcludeExperiment invokes concludeExperiment operation.
 //
-// Conclude experiment.
+// Conclude the experiment and record the outcome.
 //
 // POST /experiments/{experiment_id}/conclude
 func (c *Client) ConcludeExperiment(ctx context.Context, request *ConcludeExperimentRequest, params ConcludeExperimentParams) (ConcludeExperimentRes, error) {
@@ -543,7 +942,7 @@ func (c *Client) sendConcludeExperiment(ctx context.Context, request *ConcludeEx
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.ExperimentID))
+			return e.EncodeValue(conv.UUIDToString(params.ExperimentID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -565,6 +964,39 @@ func (c *Client) sendConcludeExperiment(ctx context.Context, request *ConcludeEx
 		return res, errors.Wrap(err, "encode request")
 	}
 
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, ConcludeExperimentOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
 	stage = "SendRequest"
 	resp, err := c.cfg.Client.Do(r)
 	if err != nil {
@@ -583,7 +1015,7 @@ func (c *Client) sendConcludeExperiment(ctx context.Context, request *ConcludeEx
 
 // CreateExperiment invokes createExperiment operation.
 //
-// Create experiment.
+// Create a new experiment.
 //
 // POST /experiments
 func (c *Client) CreateExperiment(ctx context.Context, request *CreateExperimentRequest) (CreateExperimentRes, error) {
@@ -639,6 +1071,39 @@ func (c *Client) sendCreateExperiment(ctx context.Context, request *CreateExperi
 	}
 	if err := encodeCreateExperimentRequest(request, r); err != nil {
 		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, CreateExperimentOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"
@@ -717,6 +1182,39 @@ func (c *Client) sendCreateFeature(ctx context.Context, request *CreateFeatureRe
 		return res, errors.Wrap(err, "encode request")
 	}
 
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, CreateFeatureOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
 	stage = "SendRequest"
 	resp, err := c.cfg.Client.Do(r)
 	if err != nil {
@@ -793,6 +1291,39 @@ func (c *Client) sendCreateMetric(ctx context.Context, request *CreateMetricRequ
 		return res, errors.Wrap(err, "encode request")
 	}
 
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, CreateMetricOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
 	stage = "SendRequest"
 	resp, err := c.cfg.Client.Do(r)
 	if err != nil {
@@ -802,6 +1333,115 @@ func (c *Client) sendCreateMetric(ctx context.Context, request *CreateMetricRequ
 
 	stage = "DecodeResponse"
 	result, err := decodeCreateMetricResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// CreateUser invokes createUser operation.
+//
+// Create user (Admin only).
+//
+// POST /users
+func (c *Client) CreateUser(ctx context.Context, request *CreateUserRequest) (CreateUserRes, error) {
+	res, err := c.sendCreateUser(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendCreateUser(ctx context.Context, request *CreateUserRequest) (res CreateUserRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createUser"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/users"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreateUserOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/users"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateUserRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, CreateUserOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreateUserResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -961,9 +1601,668 @@ func (c *Client) sendDecideBulk(ctx context.Context, request *BulkDecideRequest)
 	return result, nil
 }
 
+// DeleteUser invokes deleteUser operation.
+//
+// Delete user (Admin only).
+//
+// DELETE /users/{user_id}
+func (c *Client) DeleteUser(ctx context.Context, params DeleteUserParams) (DeleteUserRes, error) {
+	res, err := c.sendDeleteUser(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendDeleteUser(ctx context.Context, params DeleteUserParams) (res DeleteUserRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("deleteUser"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/users/{user_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, DeleteUserOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/users/"
+	{
+		// Encode "user_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "user_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.UUIDToString(params.UserID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, DeleteUserOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeDeleteUserResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// EventLibraryGet invokes eventLibraryGet operation.
+//
+// Event list with filters.
+//
+// GET /event-library
+func (c *Client) EventLibraryGet(ctx context.Context, params EventLibraryGetParams) (EventLibraryGetRes, error) {
+	res, err := c.sendEventLibraryGet(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendEventLibraryGet(ctx context.Context, params EventLibraryGetParams) (res EventLibraryGetRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("eventLibraryGet"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/event-library"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, EventLibraryGetOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/event-library"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "page" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Page.Get(); ok {
+				return e.EncodeValue(conv.IntToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "size" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "size",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Size.Get(); ok {
+				return e.EncodeValue(conv.IntToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "status" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "status",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Status.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "category" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "category",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Category.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, EventLibraryGetOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeEventLibraryGetResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// EventLibraryIDDelete invokes eventLibraryIDDelete operation.
+//
+// Archive event.
+//
+// DELETE /event-library/{id}
+func (c *Client) EventLibraryIDDelete(ctx context.Context, params EventLibraryIDDeleteParams) (EventLibraryIDDeleteRes, error) {
+	res, err := c.sendEventLibraryIDDelete(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendEventLibraryIDDelete(ctx context.Context, params EventLibraryIDDeleteParams) (res EventLibraryIDDeleteRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("eventLibraryIDDelete"),
+		semconv.HTTPRequestMethodKey.String("DELETE"),
+		semconv.URLTemplateKey.String("/event-library/{id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, EventLibraryIDDeleteOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/event-library/"
+	{
+		// Encode "id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.UUIDToString(params.ID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "DELETE", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, EventLibraryIDDeleteOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeEventLibraryIDDeleteResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// EventLibraryIDGet invokes eventLibraryIDGet operation.
+//
+// Get event by ID.
+//
+// GET /event-library/{id}
+func (c *Client) EventLibraryIDGet(ctx context.Context, params EventLibraryIDGetParams) (EventLibraryIDGetRes, error) {
+	res, err := c.sendEventLibraryIDGet(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendEventLibraryIDGet(ctx context.Context, params EventLibraryIDGetParams) (res EventLibraryIDGetRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("eventLibraryIDGet"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/event-library/{id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, EventLibraryIDGetOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/event-library/"
+	{
+		// Encode "id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.UUIDToString(params.ID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, EventLibraryIDGetOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeEventLibraryIDGetResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// EventLibraryPost invokes eventLibraryPost operation.
+//
+// Create new event.
+//
+// POST /event-library
+func (c *Client) EventLibraryPost(ctx context.Context, request *EventCreate) (EventLibraryPostRes, error) {
+	res, err := c.sendEventLibraryPost(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendEventLibraryPost(ctx context.Context, request *EventCreate) (res EventLibraryPostRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("eventLibraryPost"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/event-library"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, EventLibraryPostOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/event-library"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeEventLibraryPostRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, EventLibraryPostOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeEventLibraryPostResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // GetApprovalStatus invokes getApprovalStatus operation.
 //
-// Get approval status.
+// Get the current approval status.
 //
 // GET /experiments/{experiment_id}/approvals
 func (c *Client) GetApprovalStatus(ctx context.Context, params GetApprovalStatusParams) (GetApprovalStatusRes, error) {
@@ -1018,7 +2317,7 @@ func (c *Client) sendGetApprovalStatus(ctx context.Context, params GetApprovalSt
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.ExperimentID))
+			return e.EncodeValue(conv.UUIDToString(params.ExperimentID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -1037,6 +2336,39 @@ func (c *Client) sendGetApprovalStatus(ctx context.Context, params GetApprovalSt
 		return res, errors.Wrap(err, "create request")
 	}
 
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetApprovalStatusOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
 	stage = "SendRequest"
 	resp, err := c.cfg.Client.Do(r)
 	if err != nil {
@@ -1046,6 +2378,131 @@ func (c *Client) sendGetApprovalStatus(ctx context.Context, params GetApprovalSt
 
 	stage = "DecodeResponse"
 	result, err := decodeGetApprovalStatusResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetApproverGroup invokes getApproverGroup operation.
+//
+// Get approver group for experimenter.
+//
+// GET /users/{user_id}/approver-group
+func (c *Client) GetApproverGroup(ctx context.Context, params GetApproverGroupParams) (GetApproverGroupRes, error) {
+	res, err := c.sendGetApproverGroup(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetApproverGroup(ctx context.Context, params GetApproverGroupParams) (res GetApproverGroupRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getApproverGroup"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/users/{user_id}/approver-group"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetApproverGroupOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/users/"
+	{
+		// Encode "user_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "user_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.UUIDToString(params.UserID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/approver-group"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetApproverGroupOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetApproverGroupResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -1110,7 +2567,7 @@ func (c *Client) sendGetAttributionDetails(ctx context.Context, params GetAttrib
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.ExperimentID))
+			return e.EncodeValue(conv.UUIDToString(params.ExperimentID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -1135,7 +2592,7 @@ func (c *Client) sendGetAttributionDetails(ctx context.Context, params GetAttrib
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.SubjectID.Get(); ok {
-				return e.EncodeValue(conv.StringToString(val))
+				return e.EncodeValue(conv.UUIDToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -1152,7 +2609,7 @@ func (c *Client) sendGetAttributionDetails(ctx context.Context, params GetAttrib
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.DecisionID.Get(); ok {
-				return e.EncodeValue(conv.StringToString(val))
+				return e.EncodeValue(conv.UUIDToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -1165,6 +2622,39 @@ func (c *Client) sendGetAttributionDetails(ctx context.Context, params GetAttrib
 	r, err := ht.NewRequest(ctx, "GET", u)
 	if err != nil {
 		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetAttributionDetailsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"
@@ -1188,12 +2678,12 @@ func (c *Client) sendGetAttributionDetails(ctx context.Context, params GetAttrib
 // Get audit log.
 //
 // GET /audit
-func (c *Client) GetAuditLog(ctx context.Context, params GetAuditLogParams) (*AuditLog, error) {
+func (c *Client) GetAuditLog(ctx context.Context, params GetAuditLogParams) (GetAuditLogRes, error) {
 	res, err := c.sendGetAuditLog(ctx, params)
 	return res, err
 }
 
-func (c *Client) sendGetAuditLog(ctx context.Context, params GetAuditLogParams) (res *AuditLog, err error) {
+func (c *Client) sendGetAuditLog(ctx context.Context, params GetAuditLogParams) (res GetAuditLogRes, err error) {
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getAuditLog"),
 		semconv.HTTPRequestMethodKey.String("GET"),
@@ -1295,6 +2785,39 @@ func (c *Client) sendGetAuditLog(ctx context.Context, params GetAuditLogParams) 
 		return res, errors.Wrap(err, "create request")
 	}
 
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetAuditLogOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
 	stage = "SendRequest"
 	resp, err := c.cfg.Client.Do(r)
 	if err != nil {
@@ -1316,12 +2839,12 @@ func (c *Client) sendGetAuditLog(ctx context.Context, params GetAuditLogParams) 
 // Get event statistics.
 //
 // GET /events/stats
-func (c *Client) GetEventStats(ctx context.Context, params GetEventStatsParams) (*EventStats, error) {
+func (c *Client) GetEventStats(ctx context.Context, params GetEventStatsParams) (GetEventStatsRes, error) {
 	res, err := c.sendGetEventStats(ctx, params)
 	return res, err
 }
 
-func (c *Client) sendGetEventStats(ctx context.Context, params GetEventStatsParams) (res *EventStats, err error) {
+func (c *Client) sendGetEventStats(ctx context.Context, params GetEventStatsParams) (res GetEventStatsRes, err error) {
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getEventStats"),
 		semconv.HTTPRequestMethodKey.String("GET"),
@@ -1387,6 +2910,39 @@ func (c *Client) sendGetEventStats(ctx context.Context, params GetEventStatsPara
 	r, err := ht.NewRequest(ctx, "GET", u)
 	if err != nil {
 		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetEventStatsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"
@@ -1462,7 +3018,7 @@ func (c *Client) sendGetExperiment(ctx context.Context, params GetExperimentPara
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.ExperimentID))
+			return e.EncodeValue(conv.UUIDToString(params.ExperimentID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -1478,6 +3034,39 @@ func (c *Client) sendGetExperiment(ctx context.Context, params GetExperimentPara
 	r, err := ht.NewRequest(ctx, "GET", u)
 	if err != nil {
 		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetExperimentOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"
@@ -1553,7 +3142,7 @@ func (c *Client) sendGetExperimentReport(ctx context.Context, params GetExperime
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.ExperimentID))
+			return e.EncodeValue(conv.UUIDToString(params.ExperimentID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -1608,6 +3197,39 @@ func (c *Client) sendGetExperimentReport(ctx context.Context, params GetExperime
 	r, err := ht.NewRequest(ctx, "GET", u)
 	if err != nil {
 		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetExperimentReportOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"
@@ -1683,7 +3305,7 @@ func (c *Client) sendGetExperimentTimeline(ctx context.Context, params GetExperi
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.ExperimentID))
+			return e.EncodeValue(conv.UUIDToString(params.ExperimentID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -1696,10 +3318,78 @@ func (c *Client) sendGetExperimentTimeline(ctx context.Context, params GetExperi
 	pathParts[2] = "/timeline"
 	uri.AddPathParts(u, pathParts[:]...)
 
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "metric_key" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "metric_key",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			return e.EncodeValue(conv.StringToString(params.MetricKey))
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "granularity" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "granularity",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Granularity.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
 	if err != nil {
 		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetExperimentTimelineOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"
@@ -1793,6 +3483,39 @@ func (c *Client) sendGetFeature(ctx context.Context, params GetFeatureParams) (r
 		return res, errors.Wrap(err, "create request")
 	}
 
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetFeatureOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
 	stage = "SendRequest"
 	resp, err := c.cfg.Client.Do(r)
 	if err != nil {
@@ -1814,12 +3537,12 @@ func (c *Client) sendGetFeature(ctx context.Context, params GetFeatureParams) (r
 // Get guardrail breach history.
 //
 // GET /guardrails/breaches
-func (c *Client) GetGuardrailBreaches(ctx context.Context, params GetGuardrailBreachesParams) (*BreachHistory, error) {
+func (c *Client) GetGuardrailBreaches(ctx context.Context, params GetGuardrailBreachesParams) (GetGuardrailBreachesRes, error) {
 	res, err := c.sendGetGuardrailBreaches(ctx, params)
 	return res, err
 }
 
-func (c *Client) sendGetGuardrailBreaches(ctx context.Context, params GetGuardrailBreachesParams) (res *BreachHistory, err error) {
+func (c *Client) sendGetGuardrailBreaches(ctx context.Context, params GetGuardrailBreachesParams) (res GetGuardrailBreachesRes, err error) {
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getGuardrailBreaches"),
 		semconv.HTTPRequestMethodKey.String("GET"),
@@ -1904,6 +3627,39 @@ func (c *Client) sendGetGuardrailBreaches(ctx context.Context, params GetGuardra
 		return res, errors.Wrap(err, "create request")
 	}
 
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetGuardrailBreachesOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
 	stage = "SendRequest"
 	resp, err := c.cfg.Client.Do(r)
 	if err != nil {
@@ -1977,7 +3733,7 @@ func (c *Client) sendGetGuardrailStatus(ctx context.Context, params GetGuardrail
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.ExperimentID))
+			return e.EncodeValue(conv.UUIDToString(params.ExperimentID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -1994,6 +3750,39 @@ func (c *Client) sendGetGuardrailStatus(ctx context.Context, params GetGuardrail
 	r, err := ht.NewRequest(ctx, "GET", u)
 	if err != nil {
 		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetGuardrailStatusOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"
@@ -2087,6 +3876,39 @@ func (c *Client) sendGetMetric(ctx context.Context, params GetMetricParams) (res
 		return res, errors.Wrap(err, "create request")
 	}
 
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetMetricOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
 	stage = "SendRequest"
 	resp, err := c.cfg.Client.Do(r)
 	if err != nil {
@@ -2103,90 +3925,17 @@ func (c *Client) sendGetMetric(ctx context.Context, params GetMetricParams) (res
 	return result, nil
 }
 
-// GetMetrics invokes getMetrics operation.
-//
-// Prometheus metrics.
-//
-// GET /metrics-prometheus
-func (c *Client) GetMetrics(ctx context.Context) (GetMetricsOK, error) {
-	res, err := c.sendGetMetrics(ctx)
-	return res, err
-}
-
-func (c *Client) sendGetMetrics(ctx context.Context) (res GetMetricsOK, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getMetrics"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/metrics-prometheus"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, GetMetricsOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/metrics-prometheus"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	defer resp.Body.Close()
-
-	stage = "DecodeResponse"
-	result, err := decodeGetMetricsResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
 // GetSystemStats invokes getSystemStats operation.
 //
 // Get system statistics.
 //
 // GET /stats
-func (c *Client) GetSystemStats(ctx context.Context) (*SystemStats, error) {
+func (c *Client) GetSystemStats(ctx context.Context) (GetSystemStatsRes, error) {
 	res, err := c.sendGetSystemStats(ctx)
 	return res, err
 }
 
-func (c *Client) sendGetSystemStats(ctx context.Context) (res *SystemStats, err error) {
+func (c *Client) sendGetSystemStats(ctx context.Context) (res GetSystemStatsRes, err error) {
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("getSystemStats"),
 		semconv.HTTPRequestMethodKey.String("GET"),
@@ -2233,6 +3982,39 @@ func (c *Client) sendGetSystemStats(ctx context.Context) (res *SystemStats, err 
 		return res, errors.Wrap(err, "create request")
 	}
 
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetSystemStatsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
 	stage = "SendRequest"
 	resp, err := c.cfg.Client.Do(r)
 	if err != nil {
@@ -2242,6 +4024,130 @@ func (c *Client) sendGetSystemStats(ctx context.Context) (res *SystemStats, err 
 
 	stage = "DecodeResponse"
 	result, err := decodeGetSystemStatsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetUser invokes getUser operation.
+//
+// Get user details.
+//
+// GET /users/{user_id}
+func (c *Client) GetUser(ctx context.Context, params GetUserParams) (GetUserRes, error) {
+	res, err := c.sendGetUser(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetUser(ctx context.Context, params GetUserParams) (res GetUserRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getUser"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/users/{user_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetUserOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/users/"
+	{
+		// Encode "user_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "user_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.UUIDToString(params.UserID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, GetUserOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetUserResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -2327,12 +4233,12 @@ func (c *Client) sendHealthCheck(ctx context.Context) (res HealthCheckRes, err e
 // List experiments.
 //
 // GET /experiments
-func (c *Client) ListExperiments(ctx context.Context, params ListExperimentsParams) (*ExperimentList, error) {
+func (c *Client) ListExperiments(ctx context.Context, params ListExperimentsParams) (ListExperimentsRes, error) {
 	res, err := c.sendListExperiments(ctx, params)
 	return res, err
 }
 
-func (c *Client) sendListExperiments(ctx context.Context, params ListExperimentsParams) (res *ExperimentList, err error) {
+func (c *Client) sendListExperiments(ctx context.Context, params ListExperimentsParams) (res ListExperimentsRes, err error) {
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listExperiments"),
 		semconv.HTTPRequestMethodKey.String("GET"),
@@ -2376,6 +4282,40 @@ func (c *Client) sendListExperiments(ctx context.Context, params ListExperiments
 	stage = "EncodeQueryParams"
 	q := uri.NewQueryEncoder()
 	{
+		// Encode "page" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Page.Get(); ok {
+				return e.EncodeValue(conv.IntToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				return e.EncodeValue(conv.IntToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
 		// Encode "status" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
 			Name:    "status",
@@ -2410,50 +4350,16 @@ func (c *Client) sendListExperiments(ctx context.Context, params ListExperiments
 		}
 	}
 	{
-		// Encode "owner" parameter.
+		// Encode "created_by" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "owner",
+			Name:    "created_by",
 			Style:   uri.QueryStyleForm,
 			Explode: true,
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Owner.Get(); ok {
-				return e.EncodeValue(conv.StringToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "page" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "page",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Page.Get(); ok {
-				return e.EncodeValue(conv.IntToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "limit" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Limit.Get(); ok {
-				return e.EncodeValue(conv.IntToString(val))
+			if val, ok := params.CreatedBy.Get(); ok {
+				return e.EncodeValue(conv.UUIDToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -2466,6 +4372,39 @@ func (c *Client) sendListExperiments(ctx context.Context, params ListExperiments
 	r, err := ht.NewRequest(ctx, "GET", u)
 	if err != nil {
 		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, ListExperimentsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"
@@ -2489,12 +4428,12 @@ func (c *Client) sendListExperiments(ctx context.Context, params ListExperiments
 // List feature flags.
 //
 // GET /features
-func (c *Client) ListFeatures(ctx context.Context, params ListFeaturesParams) (*FeatureFlagList, error) {
+func (c *Client) ListFeatures(ctx context.Context, params ListFeaturesParams) (ListFeaturesRes, error) {
 	res, err := c.sendListFeatures(ctx, params)
 	return res, err
 }
 
-func (c *Client) sendListFeatures(ctx context.Context, params ListFeaturesParams) (res *FeatureFlagList, err error) {
+func (c *Client) sendListFeatures(ctx context.Context, params ListFeaturesParams) (res ListFeaturesRes, err error) {
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listFeatures"),
 		semconv.HTTPRequestMethodKey.String("GET"),
@@ -2597,8 +4536,17 @@ func (c *Client) sendListFeatures(ctx context.Context, params ListFeaturesParams
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Tags.Get(); ok {
-				return e.EncodeValue(conv.StringToString(val))
+			if params.Tags != nil {
+				return e.EncodeArray(func(e uri.Encoder) error {
+					for i, item := range params.Tags {
+						if err := func() error {
+							return e.EncodeValue(conv.StringToString(item))
+						}(); err != nil {
+							return errors.Wrapf(err, "[%d]", i)
+						}
+					}
+					return nil
+				})
 			}
 			return nil
 		}); err != nil {
@@ -2630,6 +4578,39 @@ func (c *Client) sendListFeatures(ctx context.Context, params ListFeaturesParams
 		return res, errors.Wrap(err, "create request")
 	}
 
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, ListFeaturesOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
 	stage = "SendRequest"
 	resp, err := c.cfg.Client.Do(r)
 	if err != nil {
@@ -2651,12 +4632,12 @@ func (c *Client) sendListFeatures(ctx context.Context, params ListFeaturesParams
 // List metrics.
 //
 // GET /metrics
-func (c *Client) ListMetrics(ctx context.Context, params ListMetricsParams) (*MetricList, error) {
+func (c *Client) ListMetrics(ctx context.Context, params ListMetricsParams) (ListMetricsRes, error) {
 	res, err := c.sendListMetrics(ctx, params)
 	return res, err
 }
 
-func (c *Client) sendListMetrics(ctx context.Context, params ListMetricsParams) (res *MetricList, err error) {
+func (c *Client) sendListMetrics(ctx context.Context, params ListMetricsParams) (res ListMetricsRes, err error) {
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("listMetrics"),
 		semconv.HTTPRequestMethodKey.String("GET"),
@@ -2700,6 +4681,57 @@ func (c *Client) sendListMetrics(ctx context.Context, params ListMetricsParams) 
 	stage = "EncodeQueryParams"
 	q := uri.NewQueryEncoder()
 	{
+		// Encode "page" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Page.Get(); ok {
+				return e.EncodeValue(conv.IntToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				return e.EncodeValue(conv.IntToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "status" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "status",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Status.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
 		// Encode "metric_type" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
 			Name:    "metric_type",
@@ -2716,12 +4748,62 @@ func (c *Client) sendListMetrics(ctx context.Context, params ListMetricsParams) 
 			return res, errors.Wrap(err, "encode query")
 		}
 	}
+	{
+		// Encode "event_name" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "event_name",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.EventName.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
 	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "GET", u)
 	if err != nil {
 		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, ListMetricsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"
@@ -2740,17 +4822,237 @@ func (c *Client) sendListMetrics(ctx context.Context, params ListMetricsParams) 
 	return result, nil
 }
 
+// ListUsers invokes listUsers operation.
+//
+// List users.
+//
+// GET /users
+func (c *Client) ListUsers(ctx context.Context, params ListUsersParams) (ListUsersRes, error) {
+	res, err := c.sendListUsers(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListUsers(ctx context.Context, params ListUsersParams) (res ListUsersRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listUsers"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/users"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListUsersOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/users"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "page" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Page.Get(); ok {
+				return e.EncodeValue(conv.IntToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				return e.EncodeValue(conv.IntToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, ListUsersOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeListUsersResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// Login invokes login operation.
+//
+// User login.
+//
+// POST /auth/login
+func (c *Client) Login(ctx context.Context, request *LoginRequest) (LoginRes, error) {
+	res, err := c.sendLogin(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendLogin(ctx context.Context, request *LoginRequest) (res LoginRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("login"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/auth/login"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, LoginOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/auth/login"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeLoginRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeLoginResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // PauseExperiment invokes pauseExperiment operation.
 //
-// Pause experiment.
+// Pause the experiment.
 //
 // POST /experiments/{experiment_id}/pause
-func (c *Client) PauseExperiment(ctx context.Context, request *PauseExperimentReq, params PauseExperimentParams) (PauseExperimentRes, error) {
+func (c *Client) PauseExperiment(ctx context.Context, request OptPauseExperimentReq, params PauseExperimentParams) (PauseExperimentRes, error) {
 	res, err := c.sendPauseExperiment(ctx, request, params)
 	return res, err
 }
 
-func (c *Client) sendPauseExperiment(ctx context.Context, request *PauseExperimentReq, params PauseExperimentParams) (res PauseExperimentRes, err error) {
+func (c *Client) sendPauseExperiment(ctx context.Context, request OptPauseExperimentReq, params PauseExperimentParams) (res PauseExperimentRes, err error) {
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("pauseExperiment"),
 		semconv.HTTPRequestMethodKey.String("POST"),
@@ -2797,7 +5099,7 @@ func (c *Client) sendPauseExperiment(ctx context.Context, request *PauseExperime
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.ExperimentID))
+			return e.EncodeValue(conv.UUIDToString(params.ExperimentID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -2817,6 +5119,39 @@ func (c *Client) sendPauseExperiment(ctx context.Context, request *PauseExperime
 	}
 	if err := encodePauseExperimentRequest(request, r); err != nil {
 		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, PauseExperimentOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"
@@ -2965,7 +5300,7 @@ func (c *Client) sendRejectExperiment(ctx context.Context, request *RejectExperi
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.ExperimentID))
+			return e.EncodeValue(conv.UUIDToString(params.ExperimentID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -2987,6 +5322,39 @@ func (c *Client) sendRejectExperiment(ctx context.Context, request *RejectExperi
 		return res, errors.Wrap(err, "encode request")
 	}
 
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, RejectExperimentOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
 	stage = "SendRequest"
 	resp, err := c.cfg.Client.Do(r)
 	if err != nil {
@@ -3003,9 +5371,134 @@ func (c *Client) sendRejectExperiment(ctx context.Context, request *RejectExperi
 	return result, nil
 }
 
+// ReopenExperiment invokes reopenExperiment operation.
+//
+// Reopen a rejected experiment back to draft.
+//
+// POST /experiments/{experiment_id}/reopen
+func (c *Client) ReopenExperiment(ctx context.Context, params ReopenExperimentParams) (ReopenExperimentRes, error) {
+	res, err := c.sendReopenExperiment(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendReopenExperiment(ctx context.Context, params ReopenExperimentParams) (res ReopenExperimentRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("reopenExperiment"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/experiments/{experiment_id}/reopen"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ReopenExperimentOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/experiments/"
+	{
+		// Encode "experiment_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "experiment_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.UUIDToString(params.ExperimentID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/reopen"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, ReopenExperimentOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeReopenExperimentResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // RequestChanges invokes requestChanges operation.
 //
-// Request changes to experiment.
+// Request changes to the experiment.
 //
 // POST /experiments/{experiment_id}/request-changes
 func (c *Client) RequestChanges(ctx context.Context, request *RequestChangesReq, params RequestChangesParams) (RequestChangesRes, error) {
@@ -3060,7 +5553,7 @@ func (c *Client) sendRequestChanges(ctx context.Context, request *RequestChanges
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.ExperimentID))
+			return e.EncodeValue(conv.UUIDToString(params.ExperimentID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -3082,6 +5575,39 @@ func (c *Client) sendRequestChanges(ctx context.Context, request *RequestChanges
 		return res, errors.Wrap(err, "encode request")
 	}
 
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, RequestChangesOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
 	stage = "SendRequest"
 	resp, err := c.cfg.Client.Do(r)
 	if err != nil {
@@ -3100,15 +5626,15 @@ func (c *Client) sendRequestChanges(ctx context.Context, request *RequestChanges
 
 // ResumeExperiment invokes resumeExperiment operation.
 //
-// Resume experiment.
+// Resume a paused experiment.
 //
 // POST /experiments/{experiment_id}/resume
-func (c *Client) ResumeExperiment(ctx context.Context, params ResumeExperimentParams) (ResumeExperimentRes, error) {
-	res, err := c.sendResumeExperiment(ctx, params)
+func (c *Client) ResumeExperiment(ctx context.Context, request OptResumeExperimentReq, params ResumeExperimentParams) (ResumeExperimentRes, error) {
+	res, err := c.sendResumeExperiment(ctx, request, params)
 	return res, err
 }
 
-func (c *Client) sendResumeExperiment(ctx context.Context, params ResumeExperimentParams) (res ResumeExperimentRes, err error) {
+func (c *Client) sendResumeExperiment(ctx context.Context, request OptResumeExperimentReq, params ResumeExperimentParams) (res ResumeExperimentRes, err error) {
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("resumeExperiment"),
 		semconv.HTTPRequestMethodKey.String("POST"),
@@ -3155,7 +5681,7 @@ func (c *Client) sendResumeExperiment(ctx context.Context, params ResumeExperime
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.ExperimentID))
+			return e.EncodeValue(conv.UUIDToString(params.ExperimentID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -3172,6 +5698,42 @@ func (c *Client) sendResumeExperiment(ctx context.Context, params ResumeExperime
 	r, err := ht.NewRequest(ctx, "POST", u)
 	if err != nil {
 		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeResumeExperimentRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, ResumeExperimentOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"
@@ -3342,17 +5904,145 @@ func (c *Client) sendSendEventsBatch(ctx context.Context, request *SendEventsBat
 	return result, nil
 }
 
-// StartExperiment invokes startExperiment operation.
+// SetApproverGroup invokes setApproverGroup operation.
 //
-// Start experiment.
+// Set approver group for experimenter (Admin only).
 //
-// POST /experiments/{experiment_id}/start
-func (c *Client) StartExperiment(ctx context.Context, request *StartExperimentReq, params StartExperimentParams) (StartExperimentRes, error) {
-	res, err := c.sendStartExperiment(ctx, request, params)
+// PUT /users/{user_id}/approver-group
+func (c *Client) SetApproverGroup(ctx context.Context, request *SetApproverGroupReq, params SetApproverGroupParams) (SetApproverGroupRes, error) {
+	res, err := c.sendSetApproverGroup(ctx, request, params)
 	return res, err
 }
 
-func (c *Client) sendStartExperiment(ctx context.Context, request *StartExperimentReq, params StartExperimentParams) (res StartExperimentRes, err error) {
+func (c *Client) sendSetApproverGroup(ctx context.Context, request *SetApproverGroupReq, params SetApproverGroupParams) (res SetApproverGroupRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("setApproverGroup"),
+		semconv.HTTPRequestMethodKey.String("PUT"),
+		semconv.URLTemplateKey.String("/users/{user_id}/approver-group"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, SetApproverGroupOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/users/"
+	{
+		// Encode "user_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "user_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.UUIDToString(params.UserID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/approver-group"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PUT", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeSetApproverGroupRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, SetApproverGroupOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	defer resp.Body.Close()
+
+	stage = "DecodeResponse"
+	result, err := decodeSetApproverGroupResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// StartExperiment invokes startExperiment operation.
+//
+// Start the experiment.
+//
+// POST /experiments/{experiment_id}/start
+func (c *Client) StartExperiment(ctx context.Context, params StartExperimentParams) (StartExperimentRes, error) {
+	res, err := c.sendStartExperiment(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendStartExperiment(ctx context.Context, params StartExperimentParams) (res StartExperimentRes, err error) {
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("startExperiment"),
 		semconv.HTTPRequestMethodKey.String("POST"),
@@ -3399,7 +6089,7 @@ func (c *Client) sendStartExperiment(ctx context.Context, request *StartExperime
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.ExperimentID))
+			return e.EncodeValue(conv.UUIDToString(params.ExperimentID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -3417,8 +6107,38 @@ func (c *Client) sendStartExperiment(ctx context.Context, request *StartExperime
 	if err != nil {
 		return res, errors.Wrap(err, "create request")
 	}
-	if err := encodeStartExperimentRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, StartExperimentOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"
@@ -3439,7 +6159,7 @@ func (c *Client) sendStartExperiment(ctx context.Context, request *StartExperime
 
 // StopExperiment invokes stopExperiment operation.
 //
-// Stop experiment.
+// Stop the experiment permanently.
 //
 // POST /experiments/{experiment_id}/stop
 func (c *Client) StopExperiment(ctx context.Context, request *StopExperimentReq, params StopExperimentParams) (StopExperimentRes, error) {
@@ -3494,7 +6214,7 @@ func (c *Client) sendStopExperiment(ctx context.Context, request *StopExperiment
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.ExperimentID))
+			return e.EncodeValue(conv.UUIDToString(params.ExperimentID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -3514,6 +6234,39 @@ func (c *Client) sendStopExperiment(ctx context.Context, request *StopExperiment
 	}
 	if err := encodeStopExperimentRequest(request, r); err != nil {
 		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, StopExperimentOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"
@@ -3537,12 +6290,12 @@ func (c *Client) sendStopExperiment(ctx context.Context, request *StopExperiment
 // Submit experiment for review.
 //
 // POST /experiments/{experiment_id}/submit
-func (c *Client) SubmitExperiment(ctx context.Context, request *SubmitExperimentReq, params SubmitExperimentParams) (SubmitExperimentRes, error) {
-	res, err := c.sendSubmitExperiment(ctx, request, params)
+func (c *Client) SubmitExperiment(ctx context.Context, params SubmitExperimentParams) (SubmitExperimentRes, error) {
+	res, err := c.sendSubmitExperiment(ctx, params)
 	return res, err
 }
 
-func (c *Client) sendSubmitExperiment(ctx context.Context, request *SubmitExperimentReq, params SubmitExperimentParams) (res SubmitExperimentRes, err error) {
+func (c *Client) sendSubmitExperiment(ctx context.Context, params SubmitExperimentParams) (res SubmitExperimentRes, err error) {
 	otelAttrs := []attribute.KeyValue{
 		otelogen.OperationID("submitExperiment"),
 		semconv.HTTPRequestMethodKey.String("POST"),
@@ -3589,7 +6342,7 @@ func (c *Client) sendSubmitExperiment(ctx context.Context, request *SubmitExperi
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.ExperimentID))
+			return e.EncodeValue(conv.UUIDToString(params.ExperimentID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -3607,8 +6360,38 @@ func (c *Client) sendSubmitExperiment(ctx context.Context, request *SubmitExperi
 	if err != nil {
 		return res, errors.Wrap(err, "create request")
 	}
-	if err := encodeSubmitExperimentRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, SubmitExperimentOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"
@@ -3629,7 +6412,7 @@ func (c *Client) sendSubmitExperiment(ctx context.Context, request *SubmitExperi
 
 // UpdateExperiment invokes updateExperiment operation.
 //
-// Update experiment (DRAFT only).
+// Update an existing experiment (Draft only).
 //
 // PATCH /experiments/{experiment_id}
 func (c *Client) UpdateExperiment(ctx context.Context, request *UpdateExperimentRequest, params UpdateExperimentParams) (UpdateExperimentRes, error) {
@@ -3684,7 +6467,7 @@ func (c *Client) sendUpdateExperiment(ctx context.Context, request *UpdateExperi
 			Explode: false,
 		})
 		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.ExperimentID))
+			return e.EncodeValue(conv.UUIDToString(params.ExperimentID))
 		}(); err != nil {
 			return res, errors.Wrap(err, "encode path")
 		}
@@ -3703,6 +6486,39 @@ func (c *Client) sendUpdateExperiment(ctx context.Context, request *UpdateExperi
 	}
 	if err := encodeUpdateExperimentRequest(request, r); err != nil {
 		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, UpdateExperimentOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"
@@ -3799,6 +6615,39 @@ func (c *Client) sendUpdateFeature(ctx context.Context, request *UpdateFeatureRe
 		return res, errors.Wrap(err, "encode request")
 	}
 
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, UpdateFeatureOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
 	stage = "SendRequest"
 	resp, err := c.cfg.Client.Do(r)
 	if err != nil {
@@ -3891,6 +6740,39 @@ func (c *Client) sendUpdateMetric(ctx context.Context, request *UpdateMetricReq,
 	}
 	if err := encodeUpdateMetricRequest(request, r); err != nil {
 		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, UpdateMetricOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 	}
 
 	stage = "SendRequest"

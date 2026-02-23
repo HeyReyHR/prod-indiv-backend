@@ -7,15 +7,14 @@ import (
 	"net/http"
 	"time"
 
-	lottyV1 "github.com/HeyReyHR/app/api/lotty/v1/gen"
-	"github.com/HeyReyHR/app/internal/config"
-	appMetrics "github.com/HeyReyHR/app/internal/metrics"
-	"github.com/HeyReyHR/app/platform/closer"
-	"github.com/HeyReyHR/app/platform/logger"
-	"github.com/HeyReyHR/app/platform/metrics"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"go.uber.org/zap"
+
+	lottyV1 "github.com/HeyReyHR/app/api/lotty/v1/gen"
+	"github.com/HeyReyHR/app/internal/config"
+	"github.com/HeyReyHR/app/platform/closer"
+	"github.com/HeyReyHR/app/platform/logger"
 )
 
 const (
@@ -48,9 +47,9 @@ func (a *App) initDeps(ctx context.Context) error {
 		a.initDI,
 		a.initLogger,
 		a.initCloser,
-		a.initMetricsProvider,
-		a.initMetrics,
+		a.initAdminUser,
 		a.initHTTPServer,
+		a.initGuardrails,
 	}
 
 	for _, f := range inits {
@@ -75,44 +74,52 @@ func (a *App) initLogger(_ context.Context) error {
 	)
 }
 
-func (a *App) initMetricsProvider(ctx context.Context) error {
-	err := metrics.InitProvider(ctx, config.AppConfig().Metrics)
-	if err != nil {
-		return err
-	}
-
-	closer.AddNamed("Metrics provider", func(ctx context.Context) error {
-		return metrics.Shutdown(ctx)
-	})
-
-	return nil
-}
-
-func (a *App) initMetrics(_ context.Context) error {
-	return appMetrics.InitMetrics()
-}
-
 func (a *App) initCloser(_ context.Context) error {
 	closer.SetLogger(logger.Logger())
 	return nil
 }
 
+func (a *App) initAdminUser(ctx context.Context) error {
+	userService := a.diContainer.UserService(ctx)
+
+	username := "Gleb"
+	password := "123" //nolint:gosec // hardcoded initial admin credentials
+	userRepo := a.diContainer.UserRepository(ctx)
+	_, err := userRepo.GetByUsername(ctx, username)
+	if err == nil {
+		logger.Info(ctx, "admin user already exists")
+		return nil
+	}
+
+	_, err = userService.CreateUser(
+		ctx,
+		username,
+		password,
+		"admin",
+	)
+	if err != nil {
+		return fmt.Errorf("failed to create initial admin user: %w", err)
+	}
+
+	logger.Info(ctx, "admin user created successfully")
+	return nil
+}
+
 func (a *App) initHTTPServer(ctx context.Context) error {
 	lottyApi := a.diContainer.LottyV1API(ctx)
+	securityHandler := a.diContainer.SecurityHandler(ctx)
 
-	lottyServer, err := lottyV1.NewServer(lottyApi)
+	lottyServer, err := lottyV1.NewServer(lottyApi, securityHandler)
 	if err != nil {
 		logger.Error(ctx, "❌ Error occurred when creating OpenAPI server", zap.Error(err))
 	}
 
 	r := chi.NewRouter()
 
-	r.Group(func(r chi.Router) {
-		r.Use(middleware.Recoverer)
-		r.Use(middleware.Timeout(requestTimeout))
+	r.Use(middleware.Recoverer)
+	r.Use(middleware.Timeout(requestTimeout))
 
-		r.Mount("/", lottyServer)
-	})
+	r.Mount("/", lottyServer)
 
 	a.httpServer = &http.Server{
 		Addr:              config.AppConfig().HTTP.Address(),
@@ -131,9 +138,21 @@ func (a *App) initHTTPServer(ctx context.Context) error {
 	return nil
 }
 
+func (a *App) initGuardrails(ctx context.Context) error {
+	guardrailCtx, cancel := context.WithCancel(ctx)
+
+	closer.AddNamed("guardrails", func(_ context.Context) error {
+		cancel()
+		return nil
+	})
+	logger.Info(ctx, "starting guardrail service")
+	go a.diContainer.GuardrailsService(ctx).Run(guardrailCtx)
+	return nil
+}
+
 func (a *App) runHTTPServer(ctx context.Context) error {
 	logger.Info(ctx, fmt.Sprintf("starting HTTP server on %s", config.AppConfig().HTTP.Address()))
-	
+
 	err := a.httpServer.ListenAndServe()
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		logger.Error(ctx, fmt.Sprintf("❌ Error occurred when starting server: %s", err))

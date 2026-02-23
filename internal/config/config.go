@@ -11,13 +11,17 @@ import (
 var appConfig *config
 
 type config struct {
-	Logger     LoggerConfig
-	HTTP       HTTPConfig
-	DSL        DslConfig
-	Metrics    MetricsConfig
-	Redis      RedisConfig
-	ClickHouse ClickHouseConfig
-	Postgres   PostgresConfig
+	Logger               LoggerConfig
+	HTTP                 HTTPConfig
+	DSL                  DslConfig
+	CacheTTL             CacheTTLConfig
+	Metrics              MetricsConfig
+	Redis                RedisConfig
+	FatigueProtectionCap CapConfig
+	Guardrails           GuardrailsConfig
+	Password             PasswordConfig
+	ClickHouse           ClickHouseConfig
+	Postgres             PostgresConfig
 }
 
 func Load(path ...string) error {
@@ -40,6 +44,24 @@ func Load(path ...string) error {
 	if err != nil {
 		return err
 	}
+	guardrailsCfg, err := env.NewGuardrailsConfig()
+	if err != nil {
+		return err
+	}
+	passwordCfg, err := env.NewPasswordConfig()
+	if err != nil {
+		return err
+	}
+
+	fatigueProtectionCapCfg, err := env.NewFatigueProtectionCapConfig()
+	if err != nil {
+		return err
+	}
+
+	cacheTTLCfg, err := env.NewCacheTTLConfig()
+	if err != nil {
+		return err
+	}
 
 	clickHouseCfg, err := env.NewClickHouseConfig()
 	if err != nil {
@@ -58,13 +80,17 @@ func Load(path ...string) error {
 	}
 
 	appConfig = &config{
-		Logger:     loggerCfg,
-		HTTP:       httpCfg,
-		Metrics:    metricsCfg,
-		DSL:        dslCfg,
-		ClickHouse: clickHouseCfg,
-		Redis:      redisCfg,
-		Postgres:   postgresCfg,
+		Logger:               loggerCfg,
+		HTTP:                 httpCfg,
+		Metrics:              metricsCfg,
+		CacheTTL:             cacheTTLCfg,
+		DSL:                  dslCfg,
+		Guardrails:           guardrailsCfg,
+		ClickHouse:           clickHouseCfg,
+		Password:             passwordCfg,
+		Redis:                redisCfg,
+		FatigueProtectionCap: fatigueProtectionCapCfg,
+		Postgres:             postgresCfg,
 	}
 
 	return nil

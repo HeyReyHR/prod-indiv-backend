@@ -38,9 +38,30 @@ type ClickHouseConfig interface {
 	Username() string
 	Password() string
 	URI() string
+	MigrationsDir() string
 }
 
 type DslConfig interface {
 	GetGuardrailVariables() []cel.Variable
 	GetTargetingVariables() []cel.Variable
+}
+
+type PasswordConfig interface {
+	PasswordSalt() string
+	JWTSecret() string
+}
+
+type CacheTTLConfig interface {
+	DecisionTTL() time.Duration
+	UserExperimentsTTL() time.Duration
+	IdempotencyTTL() time.Duration
+}
+
+type CapConfig interface {
+	Cap() int
+}
+
+type GuardrailsConfig interface {
+	GuardrailInterval() time.Duration
+	GuardrailEventAmount() int
 }

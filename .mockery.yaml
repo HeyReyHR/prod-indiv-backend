@@ -1,0 +1,21 @@
+template: testify
+formatter: goimports
+dir: "{{.InterfaceDir}}/mocks"
+filename: "mock_{{ .InterfaceName | snakecase }}.go"
+pkgname: "mocks"
+structname: "{{.InterfaceName}}"
+force-file-write: true
+
+packages:
+  github.com/HeyReyHR/app/internal/service:
+    config:
+      include-interface-regex: ".*Service"
+  github.com/HeyReyHR/app/internal/repository:
+    config:
+      include-interface-regex: ".*Repository"
+  github.com/HeyReyHR/app/platform/hash:
+    config:
+      include-interface-regex: "Hasher"
+  github.com/HeyReyHR/app/platform/dsl:
+    config:
+      include-interface-regex: "DslCel"

@@ -2,14 +2,33 @@ package decisions
 
 import (
 	"github.com/HeyReyHR/app/internal/repository"
+	"github.com/HeyReyHR/app/platform/dsl"
+	"github.com/HeyReyHR/app/platform/hash"
 )
 
 type service struct {
-	repository repository.DecisionsRepository
+	decisionsRepo        repository.DecisionsRepository
+	experimentsRepo      repository.ExperimentsRepository
+	featuresRepo         repository.FeaturesRepository
+	hasher               hash.Hasher
+	dsl                  dsl.DslCel
+	fatigueProtectionCap int
 }
 
-func NewService(repository repository.DecisionsRepository) *service {
+func NewService(
+	decisionsRepo repository.DecisionsRepository,
+	experimentsRepo repository.ExperimentsRepository,
+	featuresRepo repository.FeaturesRepository,
+	hasher hash.Hasher,
+	dsl dsl.DslCel,
+	fatigueProtectionCap int,
+) *service {
 	return &service{
-		repository: repository,
+		decisionsRepo:        decisionsRepo,
+		experimentsRepo:      experimentsRepo,
+		featuresRepo:         featuresRepo,
+		hasher:               hasher,
+		dsl:                  dsl,
+		fatigueProtectionCap: fatigueProtectionCap,
 	}
 }

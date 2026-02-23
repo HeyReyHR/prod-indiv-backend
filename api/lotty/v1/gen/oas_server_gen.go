@@ -13,22 +13,34 @@ type Handler interface {
 	// Approve experiment.
 	//
 	// POST /experiments/{experiment_id}/approve
-	ApproveExperiment(ctx context.Context, req *ApprovalRequest, params ApproveExperimentParams) (ApproveExperimentRes, error)
+	ApproveExperiment(ctx context.Context, req *ApproveExperimentReq, params ApproveExperimentParams) (ApproveExperimentRes, error)
 	// ArchiveFeature implements archiveFeature operation.
 	//
 	// Archive feature flag.
 	//
 	// DELETE /features/{feature_key}
 	ArchiveFeature(ctx context.Context, params ArchiveFeatureParams) (ArchiveFeatureRes, error)
+	// ArchiveMetric implements archiveMetric operation.
+	//
+	// Archive metric.
+	//
+	// DELETE /metrics/{metric_key}
+	ArchiveMetric(ctx context.Context, params ArchiveMetricParams) (ArchiveMetricRes, error)
+	// ChangeUserRole implements changeUserRole operation.
+	//
+	// Change user role (Admin only).
+	//
+	// PATCH /users/{user_id}/role
+	ChangeUserRole(ctx context.Context, req *ChangeUserRoleReq, params ChangeUserRoleParams) (ChangeUserRoleRes, error)
 	// ConcludeExperiment implements concludeExperiment operation.
 	//
-	// Conclude experiment.
+	// Conclude the experiment and record the outcome.
 	//
 	// POST /experiments/{experiment_id}/conclude
 	ConcludeExperiment(ctx context.Context, req *ConcludeExperimentRequest, params ConcludeExperimentParams) (ConcludeExperimentRes, error)
 	// CreateExperiment implements createExperiment operation.
 	//
-	// Create experiment.
+	// Create a new experiment.
 	//
 	// POST /experiments
 	CreateExperiment(ctx context.Context, req *CreateExperimentRequest) (CreateExperimentRes, error)
@@ -44,6 +56,12 @@ type Handler interface {
 	//
 	// POST /metrics
 	CreateMetric(ctx context.Context, req *CreateMetricRequest) (CreateMetricRes, error)
+	// CreateUser implements createUser operation.
+	//
+	// Create user (Admin only).
+	//
+	// POST /users
+	CreateUser(ctx context.Context, req *CreateUserRequest) (CreateUserRes, error)
 	// Decide implements decide operation.
 	//
 	// Get assignment decision.
@@ -56,12 +74,48 @@ type Handler interface {
 	//
 	// POST /decide/bulk
 	DecideBulk(ctx context.Context, req *BulkDecideRequest) (DecideBulkRes, error)
+	// DeleteUser implements deleteUser operation.
+	//
+	// Delete user (Admin only).
+	//
+	// DELETE /users/{user_id}
+	DeleteUser(ctx context.Context, params DeleteUserParams) (DeleteUserRes, error)
+	// EventLibraryGet implements eventLibraryGet operation.
+	//
+	// Event list with filters.
+	//
+	// GET /event-library
+	EventLibraryGet(ctx context.Context, params EventLibraryGetParams) (EventLibraryGetRes, error)
+	// EventLibraryIDDelete implements eventLibraryIDDelete operation.
+	//
+	// Archive event.
+	//
+	// DELETE /event-library/{id}
+	EventLibraryIDDelete(ctx context.Context, params EventLibraryIDDeleteParams) (EventLibraryIDDeleteRes, error)
+	// EventLibraryIDGet implements eventLibraryIDGet operation.
+	//
+	// Get event by ID.
+	//
+	// GET /event-library/{id}
+	EventLibraryIDGet(ctx context.Context, params EventLibraryIDGetParams) (EventLibraryIDGetRes, error)
+	// EventLibraryPost implements eventLibraryPost operation.
+	//
+	// Create new event.
+	//
+	// POST /event-library
+	EventLibraryPost(ctx context.Context, req *EventCreate) (EventLibraryPostRes, error)
 	// GetApprovalStatus implements getApprovalStatus operation.
 	//
-	// Get approval status.
+	// Get the current approval status.
 	//
 	// GET /experiments/{experiment_id}/approvals
 	GetApprovalStatus(ctx context.Context, params GetApprovalStatusParams) (GetApprovalStatusRes, error)
+	// GetApproverGroup implements getApproverGroup operation.
+	//
+	// Get approver group for experimenter.
+	//
+	// GET /users/{user_id}/approver-group
+	GetApproverGroup(ctx context.Context, params GetApproverGroupParams) (GetApproverGroupRes, error)
 	// GetAttributionDetails implements getAttributionDetails operation.
 	//
 	// Get attribution details.
@@ -73,13 +127,13 @@ type Handler interface {
 	// Get audit log.
 	//
 	// GET /audit
-	GetAuditLog(ctx context.Context, params GetAuditLogParams) (*AuditLog, error)
+	GetAuditLog(ctx context.Context, params GetAuditLogParams) (GetAuditLogRes, error)
 	// GetEventStats implements getEventStats operation.
 	//
 	// Get event statistics.
 	//
 	// GET /events/stats
-	GetEventStats(ctx context.Context, params GetEventStatsParams) (*EventStats, error)
+	GetEventStats(ctx context.Context, params GetEventStatsParams) (GetEventStatsRes, error)
 	// GetExperiment implements getExperiment operation.
 	//
 	// Get experiment details.
@@ -109,7 +163,7 @@ type Handler interface {
 	// Get guardrail breach history.
 	//
 	// GET /guardrails/breaches
-	GetGuardrailBreaches(ctx context.Context, params GetGuardrailBreachesParams) (*BreachHistory, error)
+	GetGuardrailBreaches(ctx context.Context, params GetGuardrailBreachesParams) (GetGuardrailBreachesRes, error)
 	// GetGuardrailStatus implements getGuardrailStatus operation.
 	//
 	// Get guardrail status.
@@ -122,18 +176,18 @@ type Handler interface {
 	//
 	// GET /metrics/{metric_key}
 	GetMetric(ctx context.Context, params GetMetricParams) (GetMetricRes, error)
-	// GetMetrics implements getMetrics operation.
-	//
-	// Prometheus metrics.
-	//
-	// GET /metrics-prometheus
-	GetMetrics(ctx context.Context) (GetMetricsOK, error)
 	// GetSystemStats implements getSystemStats operation.
 	//
 	// Get system statistics.
 	//
 	// GET /stats
-	GetSystemStats(ctx context.Context) (*SystemStats, error)
+	GetSystemStats(ctx context.Context) (GetSystemStatsRes, error)
+	// GetUser implements getUser operation.
+	//
+	// Get user details.
+	//
+	// GET /users/{user_id}
+	GetUser(ctx context.Context, params GetUserParams) (GetUserRes, error)
 	// HealthCheck implements healthCheck operation.
 	//
 	// Health check.
@@ -145,25 +199,37 @@ type Handler interface {
 	// List experiments.
 	//
 	// GET /experiments
-	ListExperiments(ctx context.Context, params ListExperimentsParams) (*ExperimentList, error)
+	ListExperiments(ctx context.Context, params ListExperimentsParams) (ListExperimentsRes, error)
 	// ListFeatures implements listFeatures operation.
 	//
 	// List feature flags.
 	//
 	// GET /features
-	ListFeatures(ctx context.Context, params ListFeaturesParams) (*FeatureFlagList, error)
+	ListFeatures(ctx context.Context, params ListFeaturesParams) (ListFeaturesRes, error)
 	// ListMetrics implements listMetrics operation.
 	//
 	// List metrics.
 	//
 	// GET /metrics
-	ListMetrics(ctx context.Context, params ListMetricsParams) (*MetricList, error)
+	ListMetrics(ctx context.Context, params ListMetricsParams) (ListMetricsRes, error)
+	// ListUsers implements listUsers operation.
+	//
+	// List users.
+	//
+	// GET /users
+	ListUsers(ctx context.Context, params ListUsersParams) (ListUsersRes, error)
+	// Login implements login operation.
+	//
+	// User login.
+	//
+	// POST /auth/login
+	Login(ctx context.Context, req *LoginRequest) (LoginRes, error)
 	// PauseExperiment implements pauseExperiment operation.
 	//
-	// Pause experiment.
+	// Pause the experiment.
 	//
 	// POST /experiments/{experiment_id}/pause
-	PauseExperiment(ctx context.Context, req *PauseExperimentReq, params PauseExperimentParams) (PauseExperimentRes, error)
+	PauseExperiment(ctx context.Context, req OptPauseExperimentReq, params PauseExperimentParams) (PauseExperimentRes, error)
 	// ReadinessCheck implements readinessCheck operation.
 	//
 	// Readiness check.
@@ -176,18 +242,24 @@ type Handler interface {
 	//
 	// POST /experiments/{experiment_id}/reject
 	RejectExperiment(ctx context.Context, req *RejectExperimentReq, params RejectExperimentParams) (RejectExperimentRes, error)
+	// ReopenExperiment implements reopenExperiment operation.
+	//
+	// Reopen a rejected experiment back to draft.
+	//
+	// POST /experiments/{experiment_id}/reopen
+	ReopenExperiment(ctx context.Context, params ReopenExperimentParams) (ReopenExperimentRes, error)
 	// RequestChanges implements requestChanges operation.
 	//
-	// Request changes to experiment.
+	// Request changes to the experiment.
 	//
 	// POST /experiments/{experiment_id}/request-changes
 	RequestChanges(ctx context.Context, req *RequestChangesReq, params RequestChangesParams) (RequestChangesRes, error)
 	// ResumeExperiment implements resumeExperiment operation.
 	//
-	// Resume experiment.
+	// Resume a paused experiment.
 	//
 	// POST /experiments/{experiment_id}/resume
-	ResumeExperiment(ctx context.Context, params ResumeExperimentParams) (ResumeExperimentRes, error)
+	ResumeExperiment(ctx context.Context, req OptResumeExperimentReq, params ResumeExperimentParams) (ResumeExperimentRes, error)
 	// SendEvent implements sendEvent operation.
 	//
 	// Send event.
@@ -200,15 +272,21 @@ type Handler interface {
 	//
 	// POST /events/batch
 	SendEventsBatch(ctx context.Context, req *SendEventsBatchReq) (*BatchEventResponse, error)
+	// SetApproverGroup implements setApproverGroup operation.
+	//
+	// Set approver group for experimenter (Admin only).
+	//
+	// PUT /users/{user_id}/approver-group
+	SetApproverGroup(ctx context.Context, req *SetApproverGroupReq, params SetApproverGroupParams) (SetApproverGroupRes, error)
 	// StartExperiment implements startExperiment operation.
 	//
-	// Start experiment.
+	// Start the experiment.
 	//
 	// POST /experiments/{experiment_id}/start
-	StartExperiment(ctx context.Context, req *StartExperimentReq, params StartExperimentParams) (StartExperimentRes, error)
+	StartExperiment(ctx context.Context, params StartExperimentParams) (StartExperimentRes, error)
 	// StopExperiment implements stopExperiment operation.
 	//
-	// Stop experiment.
+	// Stop the experiment permanently.
 	//
 	// POST /experiments/{experiment_id}/stop
 	StopExperiment(ctx context.Context, req *StopExperimentReq, params StopExperimentParams) (StopExperimentRes, error)
@@ -217,10 +295,10 @@ type Handler interface {
 	// Submit experiment for review.
 	//
 	// POST /experiments/{experiment_id}/submit
-	SubmitExperiment(ctx context.Context, req *SubmitExperimentReq, params SubmitExperimentParams) (SubmitExperimentRes, error)
+	SubmitExperiment(ctx context.Context, params SubmitExperimentParams) (SubmitExperimentRes, error)
 	// UpdateExperiment implements updateExperiment operation.
 	//
-	// Update experiment (DRAFT only).
+	// Update an existing experiment (Draft only).
 	//
 	// PATCH /experiments/{experiment_id}
 	UpdateExperiment(ctx context.Context, req *UpdateExperimentRequest, params UpdateExperimentParams) (UpdateExperimentRes, error)
@@ -241,18 +319,20 @@ type Handler interface {
 // Server implements http server based on OpenAPI v3 specification and
 // calls Handler to handle requests.
 type Server struct {
-	h Handler
+	h   Handler
+	sec SecurityHandler
 	baseServer
 }
 
 // NewServer creates new Server.
-func NewServer(h Handler, opts ...ServerOption) (*Server, error) {
+func NewServer(h Handler, sec SecurityHandler, opts ...ServerOption) (*Server, error) {
 	s, err := newServerConfig(opts...).baseServer()
 	if err != nil {
 		return nil, err
 	}
 	return &Server{
 		h:          h,
+		sec:        sec,
 		baseServer: s,
 	}, nil
 }

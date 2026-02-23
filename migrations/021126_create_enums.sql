@@ -9,7 +9,8 @@ CREATE TYPE experiment_status AS ENUM (
     'paused',
     'stopped',
     'concluded',
-    'rejected'
+    'rejected',
+    'archived'
 );
 
 -- Experiment outcomes
@@ -39,7 +40,8 @@ CREATE TYPE metric_type AS ENUM (
     'count',
     'avg_value',
     'sum_value',
-    'error_rate'
+    'error_rate',
+    'p95_value'
 );
 
 -- Metric direction
@@ -50,18 +52,34 @@ CREATE TYPE metric_direction AS ENUM (
 
 -- Approval/Review statuses
 CREATE TYPE review_status AS ENUM (
-    'pending',
+    'changes_requested',
     'approved',
     'rejected'
 );
 
+-- User roles
+CREATE TYPE roles AS ENUM (
+    'admin',
+    'experimenter',
+    'approver',
+    'viewer'
+);
+
+CREATE TYPE event_category AS ENUM (
+    'exposure',
+    'conversion',
+    'diagnostic'
+);
+
+
+
 -- +goose Down
-DROP TYPE IF EXISTS guardrail_status;
 DROP TYPE IF EXISTS review_status;
-DROP TYPE IF EXISTS event_type;
 DROP TYPE IF EXISTS metric_direction;
 DROP TYPE IF EXISTS metric_type;
 DROP TYPE IF EXISTS value_type;
+DROP TYPE IF EXISTS event_category;
 DROP TYPE IF EXISTS feature_status;
 DROP TYPE IF EXISTS experiment_outcome;
 DROP TYPE IF EXISTS experiment_status;
+DROP TYPE IF EXISTS roles;

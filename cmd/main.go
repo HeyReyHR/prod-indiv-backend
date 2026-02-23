@@ -38,7 +38,7 @@ func main() {
 		logger.Error(appCtx, "failed to create app", zap.Error(err))
 		return
 	}
-	
+
 	err = a.Run(appCtx)
 	if err != nil {
 		logger.Error(appCtx, "error occurred while running app", zap.Error(err))

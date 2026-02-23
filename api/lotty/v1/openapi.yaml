@@ -11,27 +11,33 @@ info:
     - Hash-based deterministic assignment
     - Event-driven metrics computation
     - ClickHouse analytics + Grafana visualization
-    
+
   version: 1.0.0
   contact:
     name: LOTTY Platform Team
     email: platform@lotty.dev
 
 servers:
-  - url: http://localhost:8000/api/v1
+  - url: http://localhost:8080/api/v1
     description: Local development
   - url: https://api.lotty.dev/api/v1
     description: Production
 
 tags:
+  - name: Authentication
+    description: User authentication (login)
+  - name: Users
+    description: User management and approver groups
   - name: Features
     description: Feature flags management
   - name: Experiments
     description: Experiment lifecycle and configuration
   - name: Runtime
-    description: Runtime decision API
+    description: Runtime decision API (public - no auth required)
   - name: Events
-    description: Event ingestion and processing
+    description: Event ingestion and processing (public - no auth required)
+  - name: EventLibrary
+    description: Event library catalog
   - name: Metrics
     description: Metrics catalog
   - name: Reporting
@@ -42,12 +48,257 @@ tags:
     description: System health and observability
 
 paths:
+  # ==================== AUTHENTICATION ====================
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: User login
+      operationId: login
+      security: []  # Public endpoint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ==================== USER MANAGEMENT ====================
+  /users:
+    get:
+      tags: [Users]
+      summary: List users
+      operationId: listUsers
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: List of users
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    post:
+      tags: [Users]
+      summary: Create user (Admin only)
+      operationId: createUser
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /users/{user_id}:
+    parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+
+    get:
+      tags: [Users]
+      summary: Get user details
+      operationId: getUser
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags: [Users]
+      summary: Delete user (Admin only)
+      operationId: deleteUser
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: User deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/{user_id}/role:
+    parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+
+    patch:
+      tags: [Users]
+      summary: Change user role (Admin only)
+      operationId: changeUserRole
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role:
+                  $ref: '#/components/schemas/UserRole'
+      responses:
+        '200':
+          description: Role updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ==================== APPROVER GROUPS ====================
+  /users/{user_id}/approver-group:
+    parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Experimenter user ID
+
+    get:
+      tags: [Users]
+      summary: Get approver group for experimenter
+      operationId: getApproverGroup
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Approver group configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApproverGroup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags: [Users]
+      summary: Set approver group for experimenter (Admin only)
+      operationId: setApproverGroup
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approvers, approval_threshold]
+              properties:
+                approvers:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  description: List of approver user IDs
+                  minItems: 1
+                approval_threshold:
+                  type: integer
+                  minimum: 1
+                  description: Minimum approvals required
+      responses:
+        '200':
+          description: Approver group configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApproverGroup'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   # ==================== FEATURE FLAGS ====================
   /features:
     post:
       tags: [Features]
       summary: Create feature flag
       operationId: createFeature
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -63,22 +314,34 @@ paths:
                 $ref: '#/components/schemas/FeatureFlag'
         '400':
           $ref: '#/components/responses/ValidationError'
-    
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-roles: [admin, experimenter]
+
     get:
       tags: [Features]
       summary: List feature flags
       operationId: listFeatures
+      security:
+        - bearerAuth: []
       parameters:
         - name: page
           in: query
           schema:
             type: integer
             default: 1
+            minimum: 1
         - name: limit
           in: query
           schema:
             type: integer
             default: 50
+            minimum: 1
+            maximum: 100
         - name: team
           in: query
           schema:
@@ -86,7 +349,10 @@ paths:
         - name: tags
           in: query
           schema:
-            type: string
+            type: array
+            items:
+              type: string
+              minLength: 3
         - name: status
           in: query
           schema:
@@ -99,15 +365,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FeatureFlagList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      x-required-roles: [admin, experimenter, approver, viewer]
 
   /features/{feature_key}:
     parameters:
       - $ref: '#/components/parameters/FeatureKey'
-    
+
     get:
       tags: [Features]
       summary: Get feature flag
       operationId: getFeature
+      security:
+        - bearerAuth: []
       responses:
         '200':
           description: Feature flag details
@@ -115,13 +386,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FeatureFlagDetails'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-    
+      x-required-roles: [admin, experimenter, approver, viewer]
+
     patch:
       tags: [Features]
       summary: Update feature flag
       operationId: updateFeature
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -137,13 +413,20 @@ paths:
                 $ref: '#/components/schemas/FeatureFlag'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-    
+      x-required-roles: [admin]
+
     delete:
       tags: [Features]
       summary: Archive feature flag
       operationId: archiveFeature
+      security:
+        - bearerAuth: []
       responses:
         '200':
           description: Feature flag archived
@@ -151,6 +434,7 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [message, key, archived_at]
                 properties:
                   message:
                     type: string
@@ -159,15 +443,22 @@ paths:
                   archived_at:
                     type: string
                     format: date-time
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+      x-required-roles: [admin]
 
   # ==================== EXPERIMENTS ====================
   /experiments:
     post:
-      tags: [Experiments]
-      summary: Create experiment
+      tags: [ Experiments ]
+      summary: Create a new experiment
       operationId: createExperiment
+      security:
+        - bearerAuth: [ ]
       requestBody:
         required: true
         content:
@@ -176,31 +467,25 @@ paths:
               $ref: '#/components/schemas/CreateExperimentRequest'
       responses:
         '201':
-          description: Experiment created
+          description: Experiment successfully created
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Experiment'
         '400':
           $ref: '#/components/responses/ValidationError'
-    
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
     get:
-      tags: [Experiments]
+      tags: [ Experiments ]
       summary: List experiments
       operationId: listExperiments
+      security:
+        - bearerAuth: [ ]
       parameters:
-        - name: status
-          in: query
-          schema:
-            $ref: '#/components/schemas/ExperimentStatus'
-        - name: feature_key
-          in: query
-          schema:
-            type: string
-        - name: owner
-          in: query
-          schema:
-            type: string
         - name: page
           in: query
           schema:
@@ -211,317 +496,404 @@ paths:
           schema:
             type: integer
             default: 50
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ExperimentStatus'
+        - name: feature_key
+          in: query
+          schema:
+            type: string
+        - name: created_by
+          in: query
+          schema:
+            type: string
+            format: uuid
       responses:
         '200':
-          description: List of experiments
+          description: A paginated list of experiments
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExperimentList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /experiments/{experiment_id}:
-    parameters:
-      - $ref: '#/components/parameters/ExperimentId'
-    
-    get:
-      tags: [Experiments]
-      summary: Get experiment details
-      operationId: getExperiment
-      responses:
-        '200':
-          description: Experiment details
+      parameters:
+        - $ref: '#/components/parameters/ExperimentId'
+
+      get:
+        tags: [ Experiments ]
+        summary: Get experiment details
+        operationId: getExperiment
+        security:
+          - bearerAuth: [ ]
+        responses:
+          '200':
+            description: Detailed experiment information including history and metrics
+            content:
+              application/json:
+                schema:
+                  $ref: '#/components/schemas/Experiment'
+          '401':
+            $ref: '#/components/responses/Unauthorized'
+          '404':
+            $ref: '#/components/responses/NotFound'
+
+      patch:
+        tags: [ Experiments ]
+        summary: Update an existing experiment (Draft only)
+        operationId: updateExperiment
+        security:
+          - bearerAuth: [ ]
+        requestBody:
+          required: true
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExperimentDetails'
-        '404':
-          $ref: '#/components/responses/NotFound'
-    
-    patch:
-      tags: [Experiments]
-      summary: Update experiment (DRAFT only)
-      operationId: updateExperiment
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateExperimentRequest'
-      responses:
-        '200':
-          description: Experiment updated
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Experiment'
-        '400':
-          $ref: '#/components/responses/ValidationError'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: '#/components/schemas/UpdateExperimentRequest'
+        responses:
+          '200':
+            description: Experiment successfully updated
+            content:
+              application/json:
+                schema:
+                  $ref: '#/components/schemas/Experiment'
+          '400':
+            $ref: '#/components/responses/ValidationError'
+          '401':
+            $ref: '#/components/responses/Unauthorized'
+          '403':
+            $ref: '#/components/responses/Forbidden'
+          '404':
+            $ref: '#/components/responses/NotFound'
 
   /experiments/{experiment_id}/submit:
-    parameters:
-      - $ref: '#/components/parameters/ExperimentId'
-    post:
-      tags: [Experiments]
-      summary: Submit experiment for review
-      operationId: submitExperiment
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                comment:
-                  type: string
-      responses:
-        '200':
-          description: Experiment submitted
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ExperimentSubmitted'
-        '400':
-          $ref: '#/components/responses/ValidationError'
-        '404':
-          $ref: '#/components/responses/NotFound'
+      parameters:
+        - $ref: '#/components/parameters/ExperimentId'
+      post:
+        tags: [ Experiments ]
+        summary: Submit experiment for review
+        operationId: submitExperiment
+        security:
+          - bearerAuth: [ ]
+        responses:
+          '200':
+            description: Experiment submitted successfully
+          '400':
+            $ref: '#/components/responses/ValidationError'
+          '401':
+            $ref: '#/components/responses/Unauthorized'
+          '403':
+            $ref: '#/components/responses/Forbidden'
+          '404':
+            $ref: '#/components/responses/NotFound'
 
   /experiments/{experiment_id}/approve:
-    parameters:
-      - $ref: '#/components/parameters/ExperimentId'
-    post:
-      tags: [Experiments]
-      summary: Approve experiment
-      operationId: approveExperiment
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ApprovalRequest'
-      responses:
-        '200':
-          description: Approval added
+      parameters:
+        - $ref: '#/components/parameters/ExperimentId'
+      post:
+        tags: [ Experiments ]
+        summary: Approve experiment
+        operationId: approveExperiment
+        security:
+          - bearerAuth: [ ]
+        requestBody:
+          required: true
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExperimentApprovalStatus'
-        '400':
-          $ref: '#/components/responses/ValidationError'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                type: object
+                properties:
+                  comment:
+                    type: string
+                    minLength: 3
+                    maxLength: 500
+                    nullable: true
+        responses:
+          '200':
+            description: Approval recorded
+            content:
+              application/json:
+                schema:
+                  type: object
+                  properties:
+                    status:
+                      $ref: '#/components/schemas/ExperimentStatus'
+                    approvals_count:
+                      type: integer
+                    approvals_remaining:
+                      type: integer
+          '400':
+            $ref: '#/components/responses/ValidationError'
+          '401':
+            $ref: '#/components/responses/Unauthorized'
+          '403':
+            $ref: '#/components/responses/Forbidden'
+          '404':
+            $ref: '#/components/responses/NotFound'
 
   /experiments/{experiment_id}/reject:
-    parameters:
-      - $ref: '#/components/parameters/ExperimentId'
-    post:
-      tags: [Experiments]
-      summary: Reject experiment
-      operationId: rejectExperiment
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [approver_id, reason]
-              properties:
-                approver_id:
-                  type: string
-                reason:
-                  type: string
-      responses:
-        '200':
-          description: Experiment rejected
+      parameters:
+        - $ref: '#/components/parameters/ExperimentId'
+      post:
+        tags: [ Experiments ]
+        summary: Reject experiment
+        operationId: rejectExperiment
+        security:
+          - bearerAuth: [ ]
+        requestBody:
+          required: true
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExperimentRejected'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                type: object
+                required: [ reason ]
+                properties:
+                  reason:
+                    type: string
+                    minLength: 3
+                    maxLength: 500
+        responses:
+          '200':
+            description: Experiment rejected
+          '400':
+            $ref: '#/components/responses/ValidationError'
+          '401':
+            $ref: '#/components/responses/Unauthorized'
+          '403':
+            $ref: '#/components/responses/Forbidden'
+          '404':
+            $ref: '#/components/responses/NotFound'
+
+  /experiments/{experiment_id}/reopen:
+      parameters:
+        - $ref: '#/components/parameters/ExperimentId'
+      post:
+        tags: [ Experiments ]
+        summary: Reopen a rejected experiment back to draft
+        operationId: reopenExperiment
+        security:
+          - bearerAuth: [ ]
+        responses:
+          '200':
+            description: Experiment reopened successfully
+          '400':
+            $ref: '#/components/responses/ValidationError'
+          '401':
+            $ref: '#/components/responses/Unauthorized'
+          '403':
+            $ref: '#/components/responses/Forbidden'
+          '404':
+            $ref: '#/components/responses/NotFound'
 
   /experiments/{experiment_id}/request-changes:
-    parameters:
-      - $ref: '#/components/parameters/ExperimentId'
-    post:
-      tags: [Experiments]
-      summary: Request changes to experiment
-      operationId: requestChanges
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [approver_id, comment]
-              properties:
-                approver_id:
-                  type: string
-                comment:
-                  type: string
-      responses:
-        '200':
-          description: Changes requested
+      parameters:
+        - $ref: '#/components/parameters/ExperimentId'
+      post:
+        tags: [ Experiments ]
+        summary: Request changes to the experiment
+        operationId: requestChanges
+        security:
+          - bearerAuth: [ ]
+        requestBody:
+          required: true
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExperimentChangesRequested'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                type: object
+                required: [ reason ]
+                properties:
+                  reason:
+                    type: string
+                    minLength: 3
+                    maxLength: 500
+        responses:
+          '200':
+            description: Changes requested successfully
+          '400':
+            $ref: '#/components/responses/ValidationError'
+          '401':
+            $ref: '#/components/responses/Unauthorized'
+          '403':
+            $ref: '#/components/responses/Forbidden'
+          '404':
+            $ref: '#/components/responses/NotFound'
 
   /experiments/{experiment_id}/approvals:
-    parameters:
-      - $ref: '#/components/parameters/ExperimentId'
-    get:
-      tags: [Experiments]
-      summary: Get approval status
-      operationId: getApprovalStatus
-      responses:
-        '200':
-          description: Approval status details
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApprovalStatusDetails'
-        '404':
-          $ref: '#/components/responses/NotFound'
+      parameters:
+        - $ref: '#/components/parameters/ExperimentId'
+      get:
+        tags: [ Experiments ]
+        summary: Get the current approval status
+        operationId: getApprovalStatus
+        security:
+          - bearerAuth: [ ]
+        responses:
+          '200':
+            description: Details of the approval status
+            content:
+              application/json:
+                schema:
+                  $ref: '#/components/schemas/ApprovalStatusDetails'
+          '401':
+            $ref: '#/components/responses/Unauthorized'
+          '404':
+            $ref: '#/components/responses/NotFound'
 
   /experiments/{experiment_id}/start:
-    parameters:
-      - $ref: '#/components/parameters/ExperimentId'
-    post:
-      tags: [Experiments]
-      summary: Start experiment
-      operationId: startExperiment
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                started_by:
-                  type: string
-      responses:
-        '200':
-          description: Experiment started
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ExperimentStarted'
-        '400':
-          $ref: '#/components/responses/ValidationError'
-        '404':
-          $ref: '#/components/responses/NotFound'
+      parameters:
+        - $ref: '#/components/parameters/ExperimentId'
+      post:
+        tags: [ Experiments ]
+        summary: Start the experiment
+        operationId: startExperiment
+        security:
+          - bearerAuth: [ ]
+        responses:
+          '200':
+            description: Experiment started
+          '400':
+            $ref: '#/components/responses/ValidationError'
+          '401':
+            $ref: '#/components/responses/Unauthorized'
+          '403':
+            $ref: '#/components/responses/Forbidden'
+          '404':
+            $ref: '#/components/responses/NotFound'
+          '409':
+            $ref: '#/components/responses/ConflictError'
 
   /experiments/{experiment_id}/pause:
-    parameters:
-      - $ref: '#/components/parameters/ExperimentId'
-    post:
-      tags: [Experiments]
-      summary: Pause experiment
-      operationId: pauseExperiment
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                reason:
-                  type: string
-      responses:
-        '200':
-          description: Experiment paused
+      parameters:
+        - $ref: '#/components/parameters/ExperimentId'
+      post:
+        tags: [ Experiments ]
+        summary: Pause the experiment
+        operationId: pauseExperiment
+        security:
+          - bearerAuth: [ ]
+        requestBody:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExperimentPaused'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                type: object
+                properties:
+                  reason:
+                    type: string
+                    minLength: 3
+                    maxLength: 500
+        responses:
+          '200':
+            description: Experiment paused
+          '400':
+            $ref: '#/components/responses/ValidationError'
+          '401':
+            $ref: '#/components/responses/Unauthorized'
+          '403':
+            $ref: '#/components/responses/Forbidden'
+          '404':
+            $ref: '#/components/responses/NotFound'
 
   /experiments/{experiment_id}/resume:
-    parameters:
-      - $ref: '#/components/parameters/ExperimentId'
-    post:
-      tags: [Experiments]
-      summary: Resume experiment
-      operationId: resumeExperiment
-      responses:
-        '200':
-          description: Experiment resumed
+      parameters:
+        - $ref: '#/components/parameters/ExperimentId'
+      post:
+        tags: [ Experiments ]
+        summary: Resume a paused experiment
+        operationId: resumeExperiment
+        security:
+          - bearerAuth: [ ]
+        requestBody:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExperimentResumed'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                type: object
+                properties:
+                  reason:
+                    type: string
+                    minLength: 3
+                    maxLength: 500
+                    nullable: true
+        responses:
+          '200':
+            description: Experiment resumed
+          '400':
+            $ref: '#/components/responses/ValidationError'
+          '401':
+            $ref: '#/components/responses/Unauthorized'
+          '403':
+            $ref: '#/components/responses/Forbidden'
+          '404':
+            $ref: '#/components/responses/NotFound'
 
   /experiments/{experiment_id}/stop:
-    parameters:
-      - $ref: '#/components/parameters/ExperimentId'
-    post:
-      tags: [Experiments]
-      summary: Stop experiment
-      operationId: stopExperiment
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [reason]
-              properties:
-                reason:
-                  type: string
-                  enum: [manual, guardrail_breach]
-                comment:
-                  type: string
-                triggered_by_guardrail:
-                  type: string
-                  nullable: true
-      responses:
-        '200':
-          description: Experiment stopped
+      parameters:
+        - $ref: '#/components/parameters/ExperimentId'
+      post:
+        tags: [ Experiments ]
+        summary: Stop the experiment permanently
+        operationId: stopExperiment
+        security:
+          - bearerAuth: [ ]
+        requestBody:
+          required: true
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExperimentStopped'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                type: object
+                required: [ reason ]
+                properties:
+                  reason:
+                    type: string
+                    minLength: 3
+                    maxLength: 500
+        responses:
+          '200':
+            description: Experiment stopped
+          '400':
+            $ref: '#/components/responses/ValidationError'
+          '401':
+            $ref: '#/components/responses/Unauthorized'
+          '403':
+            $ref: '#/components/responses/Forbidden'
+          '404':
+            $ref: '#/components/responses/NotFound'
 
   /experiments/{experiment_id}/conclude:
-    parameters:
-      - $ref: '#/components/parameters/ExperimentId'
-    post:
-      tags: [Experiments]
-      summary: Conclude experiment
-      operationId: concludeExperiment
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ConcludeExperimentRequest'
-      responses:
-        '200':
-          description: Experiment concluded
+      parameters:
+        - $ref: '#/components/parameters/ExperimentId'
+      post:
+        tags: [ Experiments ]
+        summary: Conclude the experiment and record the outcome
+        operationId: concludeExperiment
+        security:
+          - bearerAuth: [ ]
+        requestBody:
+          required: true
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ExperimentConcluded'
-        '400':
-          $ref: '#/components/responses/ValidationError'
-        '404':
-          $ref: '#/components/responses/NotFound'
-
+                $ref: '#/components/schemas/ConcludeExperimentRequest'
+        responses:
+          '200':
+            description: Experiment concluded successfully
+          '400':
+            $ref: '#/components/responses/ValidationError'
+          '401':
+            $ref: '#/components/responses/Unauthorized'
+          '403':
+            $ref: '#/components/responses/Forbidden'
+          '404':
+            $ref: '#/components/responses/NotFound'
   # ==================== RUNTIME DECISION ====================
   /decide:
     post:
       tags: [Runtime]
       summary: Get assignment decision
       operationId: decide
+      security: []  # Public endpoint - no authentication required
       requestBody:
         required: true
         content:
@@ -537,12 +909,15 @@ paths:
                 $ref: '#/components/schemas/DecisionResponse'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
   /decide/bulk:
     post:
       tags: [Runtime]
       summary: Get multiple assignment decisions
       operationId: decideBulk
+      security: []  # Public endpoint - no authentication required
       requestBody:
         required: true
         content:
@@ -558,6 +933,116 @@ paths:
                 $ref: '#/components/schemas/BulkDecisionResponse'
         '400':
           $ref: '#/components/responses/ValidationError'
+  # ==================== EVENT LIBRARY ====================
+  /event-library:
+    get:
+      tags: [ EventLibrary ]
+      summary: Event list with filters
+      operationId: eventLibraryGet
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: size
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: status
+          in: query
+          schema:
+              $ref: '#/components/schemas/EventStatus'
+        - name: category
+          in: query
+          schema:
+            $ref: '#/components/schemas/EventCategory'
+      responses:
+        '200':
+          description: List of events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [ EventLibrary ]
+      summary: Create new event
+      operationId: eventLibraryPost
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventCreate'
+      responses:
+        '201':
+          description: Event created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventLibraryItem'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+  /event-library/{id}:
+    get:
+      tags: [ EventLibrary ]
+      summary: Get event by ID
+      operationId: eventLibraryIDGet
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Detailed info about event
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventLibraryItem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    delete:
+      tags: [ EventLibrary ]
+      summary: Archive event
+      operationId: eventLibraryIDDelete
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Archived
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   # ==================== EVENTS ====================
   /events:
@@ -565,6 +1050,7 @@ paths:
       tags: [Events]
       summary: Send event
       operationId: sendEvent
+      security: []  # Public endpoint - no authentication required
       requestBody:
         required: true
         content:
@@ -596,6 +1082,7 @@ paths:
       tags: [Events]
       summary: Send batch of events
       operationId: sendEventsBatch
+      security: []  # Public endpoint - no authentication required
       requestBody:
         required: true
         content:
@@ -622,6 +1109,8 @@ paths:
       tags: [Events]
       summary: Get event statistics
       operationId: getEventStats
+      security:
+        - bearerAuth: []
       parameters:
         - name: hours
           in: query
@@ -635,6 +1124,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EventStats'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      x-required-roles: [admin, experimenter, approver, viewer]
 
   # ==================== METRICS ====================
   /metrics:
@@ -642,6 +1134,8 @@ paths:
       tags: [Metrics]
       summary: Register metric definition
       operationId: createMetric
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -657,16 +1151,46 @@ paths:
                 $ref: '#/components/schemas/Metric'
         '400':
           $ref: '#/components/responses/ValidationError'
-    
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-roles: [admin]
+
     get:
       tags: [Metrics]
       summary: List metrics
       operationId: listMetrics
+      security:
+        - bearerAuth: []
       parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 100
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/MetricStatus'
         - name: metric_type
           in: query
           schema:
             $ref: '#/components/schemas/MetricType'
+        - name: event_name
+          in: query
+          schema:
+            type: string
       responses:
         '200':
           description: List of metrics
@@ -674,15 +1198,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MetricList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      x-required-roles: [admin, experimenter, approver, viewer]
 
   /metrics/{metric_key}:
     parameters:
       - $ref: '#/components/parameters/MetricKey'
-    
+
     get:
       tags: [Metrics]
       summary: Get metric definition
       operationId: getMetric
+      security:
+        - bearerAuth: []
       responses:
         '200':
           description: Metric details
@@ -690,13 +1219,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MetricDetails'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-    
+      x-required-roles: [admin, experimenter, approver, viewer]
+
     patch:
       tags: [Metrics]
       summary: Update metric definition
       operationId: updateMetric
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -715,8 +1249,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Metric'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+      x-required-roles: [admin]
+
+    delete:
+      tags: [Metrics]
+      summary: Archive metric
+      operationId: archiveMetric
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Metric archived
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-roles: [admin]
 
   # ==================== REPORTING ====================
   /experiments/{experiment_id}/report:
@@ -726,6 +1284,8 @@ paths:
       tags: [Reporting]
       summary: Get experiment report
       operationId: getExperimentReport
+      security:
+        - bearerAuth: []
       parameters:
         - name: start_date
           in: query
@@ -744,8 +1304,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ExperimentReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+      x-required-roles: [admin, experimenter, approver, viewer]
 
   /experiments/{experiment_id}/timeline:
     parameters:
@@ -754,6 +1317,20 @@ paths:
       tags: [Reporting]
       summary: Get experiment timeline
       operationId: getExperimentTimeline
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: metric_key
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: granularity
+          in: query
+          schema:
+            type: string
+            enum: [hour, day, week]
+            default: day
       responses:
         '200':
           description: Timeline data
@@ -761,8 +1338,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TimelineData'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+      x-required-roles: [admin, experimenter, approver, viewer]
 
   /experiments/{experiment_id}/attribution:
     parameters:
@@ -771,15 +1351,19 @@ paths:
       tags: [Reporting]
       summary: Get attribution details
       operationId: getAttributionDetails
+      security:
+        - bearerAuth: []
       parameters:
         - name: subject_id
           in: query
           schema:
             type: string
+            format: uuid
         - name: decision_id
           in: query
           schema:
             type: string
+            format: uuid
       responses:
         '200':
           description: Attribution details
@@ -787,8 +1371,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AttributionDetails'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+      x-required-roles: [admin, experimenter, approver, viewer]
 
   # ==================== GUARDRAILS ====================
   /experiments/{experiment_id}/guardrail-status:
@@ -798,6 +1385,8 @@ paths:
       tags: [Guardrails]
       summary: Get guardrail status
       operationId: getGuardrailStatus
+      security:
+        - bearerAuth: []
       responses:
         '200':
           description: Guardrail status
@@ -805,14 +1394,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GuardrailStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+      x-required-roles: [admin, experimenter, approver, viewer]
 
   /guardrails/breaches:
     get:
       tags: [Guardrails]
       summary: Get guardrail breach history
       operationId: getGuardrailBreaches
+      security:
+        - bearerAuth: []
       parameters:
         - name: experiment_id
           in: query
@@ -830,6 +1424,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BreachHistory'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      x-required-roles: [admin, experimenter, approver, viewer]
 
   # ==================== SYSTEM ====================
   /health:
@@ -837,6 +1434,7 @@ paths:
       tags: [System]
       summary: Health check
       operationId: healthCheck
+      security: []  # Public endpoint
       responses:
         '200':
           description: Healthy
@@ -848,28 +1446,18 @@ paths:
       tags: [System]
       summary: Readiness check
       operationId: readinessCheck
+      security: []  # Public endpoint
       responses:
         '200':
           description: Ready
-
-  /metrics-prometheus:
-    get:
-      tags: [System]
-      summary: Prometheus metrics
-      operationId: getMetrics
-      responses:
-        '200':
-          description: Metrics in Prometheus format
-          content:
-            text/plain:
-              schema:
-                type: string
 
   /stats:
     get:
       tags: [System]
       summary: Get system statistics
       operationId: getSystemStats
+      security:
+        - bearerAuth: []
       responses:
         '200':
           description: System statistics
@@ -877,12 +1465,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SystemStats'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      x-required-roles: [admin, experimenter, approver, viewer]
 
   /audit:
     get:
       tags: [System]
       summary: Get audit log
       operationId: getAuditLog
+      security:
+        - bearerAuth: []
       parameters:
         - name: experiment_id
           in: query
@@ -904,9 +1497,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuditLog'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-roles: [admin]
 
 # ==================== COMPONENTS ====================
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT access token obtained from /auth/login endpoint (1 hour TTL)
+
   parameters:
     FeatureKey:
       name: feature_key
@@ -915,15 +1520,16 @@ components:
       schema:
         type: string
       example: button_color
-    
+
     ExperimentId:
       name: experiment_id
       in: path
       required: true
       schema:
         type: string
+        format: uuid
       example: exp-101
-    
+
     MetricKey:
       name: metric_key
       in: path
@@ -933,6 +1539,113 @@ components:
       example: purchase_rate
 
   schemas:
+    # ========== AUTHENTICATION & USERS ==========
+    UserRole:
+      type: string
+      enum:
+        - admin
+        - experimenter
+        - approver
+        - viewer
+      description: |
+        - admin: Full access, user management, approver group configuration
+        - experimenter: Create and manage experiments, submit for review
+        - approver: Review and approve/reject experiments
+        - viewer: Read-only access
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+
+    LoginResponse:
+      type: object
+      required: [access_token]
+      properties:
+        access_token:
+          type: string
+          description: JWT access token (1 hour TTL)
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+
+    UserInfo:
+      type: object
+      required: [id, username, role]
+      properties:
+        id:
+          type: string
+        username:
+          type: string
+        role:
+          $ref: '#/components/schemas/UserRole'
+
+    User:
+      type: object
+      required: [id, username, role, created_at, updated_at]
+      properties:
+        id:
+          type: string
+        username:
+          type: string
+        role:
+          $ref: '#/components/schemas/UserRole'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateUserRequest:
+      type: object
+      required: [username, password, role]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+        password:
+          type: string
+          minLength: 8
+          format: password
+        role:
+          $ref: '#/components/schemas/UserRole'
+
+    UserList:
+      type: object
+      required: [data, page, limit, total]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+
+    ApproverGroup:
+      type: object
+      required: [id, experimenter_id, approvers, approval_threshold, fallback_enabled]
+      properties:
+        id:
+          type: string
+        experimenter_id:
+          type: string
+        approvers:
+          type: array
+          items:
+            type: string
+        approval_threshold:
+          type: integer
+          description: Minimum approvals required
+
     # ========== FEATURE FLAGS ==========
     CreateFeatureRequest:
       type: object
@@ -942,11 +1655,17 @@ components:
           type: string
           pattern: '^[a-z0-9_]+$'
           example: button_color
+          minLength: 3
+          maxLength: 50
         name:
           type: string
           example: Цвет кнопки покупки
+          maxLength: 100
+          minLength: 3
         description:
           type: string
+          maxLength: 300
+          minLength: 3
         value_type:
           type: string
           enum: [string, number, boolean, json]
@@ -959,10 +1678,14 @@ components:
           example: green
         owner_team:
           type: string
+          maxLength: 60
+          minLength: 3
         tags:
           type: array
           items:
             type: string
+            maxLength: 20
+            minLength: 3
 
     UpdateFeatureRequest:
       type: object
@@ -982,15 +1705,23 @@ components:
 
     FeatureFlag:
       type: object
+      required: [id, key, name, value_type, default_value, created_at, updated_at, status]
       properties:
         id:
           type: string
+          format: uuid
         key:
           type: string
+          maxLength: 50
+          minLength: 3
         name:
           type: string
+          maxLength: 100
+          minLength: 3
         description:
           type: string
+          maxLength: 300
+          minLength: 3
         value_type:
           type: string
         default_value:
@@ -1001,10 +1732,14 @@ components:
             - type: object
         owner_team:
           type: string
+          maxLength: 60
+          minLength: 3
         tags:
           type: array
           items:
             type: string
+            maxLength: 20
+            minLength: 3
         created_at:
           type: string
           format: date-time
@@ -1019,19 +1754,14 @@ components:
       allOf:
         - $ref: '#/components/schemas/FeatureFlag'
         - type: object
+          required: [active_experiment]
           properties:
-            active_experiments:
-              type: array
-              items:
-                type: object
-                properties:
-                  experiment_id:
-                    type: string
-                  experiment_name:
-                    type: string
+            active_experiment:
+              type: string
 
     FeatureFlagList:
       type: object
+      required: [data, page, limit, total]
       properties:
         data:
           type: array
@@ -1056,10 +1786,31 @@ components:
         - stopped
         - concluded
         - rejected
+        - archived
+
+    ExperimentOutcome:
+      type: string
+      enum:
+        - rollout
+        - rollback
+        - no_effect
+
+    ExperimentMetricRole:
+      type: string
+      enum:
+        - primary
+        - secondary
+
+    ReviewStatus:
+      type: string
+      enum:
+        - changes_requested
+        - approved
+        - rejected
 
     Variant:
       type: object
-      required: [id, name, value, weight]
+      required: [ id, name, value, weight, is_control ]
       properties:
         id:
           type: string
@@ -1079,20 +1830,111 @@ components:
           type: boolean
           default: false
 
+    ExperimentMetric:
+      type: object
+      required: [ metric_key, role ]
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        metric_key:
+          type: string
+          minLength: 3
+        role:
+          $ref: '#/components/schemas/ExperimentMetricRole'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+
+    ExperimentGuardrail:
+      type: object
+      required: [ involved_metrics, dsl_expression, window_minutes ]
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        involved_metrics:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          description: Metric keys referenced in the DSL expression
+        dsl_expression:
+          type: string
+          example: "error_rate < 0.005"
+          minLength: 3
+        window_minutes:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+
+    ExperimentStatusHistory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        from_status:
+          $ref: '#/components/schemas/ExperimentStatus'
+          nullable: true
+        to_status:
+          $ref: '#/components/schemas/ExperimentStatus'
+        changed_by:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          nullable: true
+        changed_at:
+          type: string
+          format: date-time
+
+    ExperimentReview:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reviewer_id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ReviewStatus'
+        experiment_version:
+          type: integer
+        comment:
+          type: string
+          nullable: true
+        reviewed_at:
+          type: string
+          format: date-time
+
     CreateExperimentRequest:
       type: object
-      required: [name, feature_key, variants, allocation_percentage]
+      required: [ name, feature_key, variants, allocation_percentage, duration_days ]
       properties:
         name:
           type: string
+          minLength: 3
+          maxLength: 50
         description:
           type: string
+          minLength: 3
+          maxLength: 300
         feature_key:
           type: string
-        owner:
-          type: string
+          minLength: 3
+          maxLength: 50
         hypothesis:
           type: string
+          minLength: 3
+          maxLength: 300
         variants:
           type: array
           minItems: 2
@@ -1105,119 +1947,142 @@ components:
         targeting_expression:
           type: string
           example: "country IN ['US', 'CA'] AND platform == 'mobile'"
-        primary_metrics:
+        metrics:
           type: array
           items:
-            type: string
-        secondary_metrics:
+            $ref: '#/components/schemas/ExperimentMetric'
+        guardrails:
           type: array
           items:
-            type: string
-        guardrail_expression:
-          type: string
-          example: "error_rate < 0.005 AND load_time_p95 < 3000"
+            $ref: '#/components/schemas/ExperimentGuardrail'
         conflict_domain:
           type: string
-        start_date:
-          type: string
-          format: date-time
-        end_date:
-          type: string
-          format: date-time
+          minLength: 3
+          maxLength: 50
+        duration_days:
+          type: integer
+          minimum: 1
 
     UpdateExperimentRequest:
       type: object
       properties:
-        allocation_percentage:
-          type: integer
+        name:
+          type: string
+          minLength: 3
+          maxLength: 50
+        description:
+          type: string
+          minLength: 3
+          maxLength: 300
+        feature_key:
+          type: string
+          minLength: 3
+          maxLength: 50
+        hypothesis:
+          type: string
+          minLength: 3
+          maxLength: 300
         variants:
           type: array
+          minItems: 2
           items:
             $ref: '#/components/schemas/Variant'
+        allocation_percentage:
+          type: integer
+          minimum: 1
+          maximum: 100
+        targeting_expression:
+          type: string
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExperimentMetric'
+        guardrails:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExperimentGuardrail'
+        conflict_domain:
+          type: string
+          minLength: 3
+          maxLength: 50
+        duration_days:
+          type: integer
+          minimum: 1
 
     Experiment:
       type: object
+      required: [ id, version, name, status, feature_key, variants, allocation_percentage, created_at, created_by ]
       properties:
         id:
           type: string
+          format: uuid
+        version:
+          type: integer
         name:
           type: string
-        status:
-          $ref: '#/components/schemas/ExperimentStatus'
+        description:
+          type: string
+          nullable: true
         feature_key:
           type: string
-        variants:
-          type: array
-          items:
-            $ref: '#/components/schemas/Variant'
+        hypothesis:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/ExperimentStatus'
         allocation_percentage:
           type: integer
         targeting_expression:
           type: string
-        guardrail_expression:
-          type: string
-        metrics:
-          type: object
-          properties:
-            primary:
-              type: array
-              items:
-                type: string
-            secondary:
-              type: array
-              items:
-                type: string
+          nullable: true
         conflict_domain:
           type: string
+          nullable: true
+        duration_days:
+          type: integer
+          nullable: true
+        end_date:
+          type: string
+          format: date-time
+          nullable: true
+        outcome:
+          $ref: '#/components/schemas/ExperimentOutcome'
+          nullable: true
+        winning_variant_id:
+          type: string
+          nullable: true
+        reasoning:
+          type: string
+          nullable: true
         created_at:
           type: string
           format: date-time
         created_by:
           type: string
-
-    ExperimentDetails:
-      allOf:
-        - $ref: '#/components/schemas/Experiment'
-        - type: object
-          properties:
-            lifecycle:
-              type: object
-              properties:
-                created_at:
-                  type: string
-                  format: date-time
-                submitted_at:
-                  type: string
-                  format: date-time
-                  nullable: true
-                approved_at:
-                  type: string
-                  format: date-time
-                  nullable: true
-                started_at:
-                  type: string
-                  format: date-time
-                  nullable: true
-                stopped_at:
-                  type: string
-                  format: date-time
-                  nullable: true
-                concluded_at:
-                  type: string
-                  format: date-time
-                  nullable: true
-            conflict_info:
-              type: object
-              properties:
-                conflict_domain:
-                  type: string
-                conflicting_experiments:
-                  type: array
-                  items:
-                    type: string
+          format: uuid
+        updated_at:
+          type: string
+          format: date-time
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Variant'
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExperimentMetric'
+        guardrails:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExperimentGuardrail'
+        status_history:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExperimentStatusHistory'
 
     ExperimentList:
       type: object
+      required: [ limit, total, page ]
       properties:
         data:
           type: array
@@ -1230,71 +2095,14 @@ components:
         total:
           type: integer
 
-    ExperimentSubmitted:
-      type: object
-      properties:
-        id:
-          type: string
-        status:
-          type: string
-          enum: [pending_review]
-        submitted_at:
-          type: string
-          format: date-time
-        submitted_by:
-          type: string
-        reviewers:
-          type: array
-          items:
-            type: string
-        approval_threshold:
-          type: integer
-        approvals_count:
-          type: integer
-
-    ApprovalRequest:
-      type: object
-      required: [approver_id]
-      properties:
-        approver_id:
-          type: string
-        comment:
-          type: string
-
-    ExperimentApprovalStatus:
-      type: object
-      properties:
-        id:
-          type: string
-        status:
-          $ref: '#/components/schemas/ExperimentStatus'
-        approval_threshold:
-          type: integer
-        approvals:
-          type: array
-          items:
-            type: object
-            properties:
-              approver_id:
-                type: string
-              comment:
-                type: string
-              approved_at:
-                type: string
-                format: date-time
-        approvals_count:
-          type: integer
-        approvals_remaining:
-          type: integer
-        status_changed_at:
-          type: string
-          format: date-time
-
     ApprovalStatusDetails:
       type: object
       properties:
         experiment_id:
           type: string
+          format: uuid
+        experiment_version:
+          type: integer
         status:
           $ref: '#/components/schemas/ExperimentStatus'
         approval_threshold:
@@ -1303,156 +2111,25 @@ components:
           type: integer
         approvals_remaining:
           type: integer
-        reviewers:
+        reviews:
           type: array
           items:
-            type: object
-            properties:
-              approver_id:
-                type: string
-              status:
-                type: string
-                enum: [pending, approved, rejected]
-              comment:
-                type: string
-              reviewed_at:
-                type: string
-                format: date-time
-                nullable: true
-        review_history:
-          type: array
-          items:
-            type: object
-            properties:
-              action:
-                type: string
-              approver_id:
-                type: string
-              comment:
-                type: string
-              timestamp:
-                type: string
-                format: date-time
-
-    ExperimentRejected:
-      type: object
-      properties:
-        id:
-          type: string
-        status:
-          type: string
-          enum: [rejected]
-        rejected_at:
-          type: string
-          format: date-time
-        rejected_by:
-          type: string
-        rejection_reason:
-          type: string
-
-    ExperimentChangesRequested:
-      type: object
-      properties:
-        id:
-          type: string
-        status:
-          type: string
-          enum: [draft]
-        changes_requested_at:
-          type: string
-          format: date-time
-        changes_requested_by:
-          type: string
-        request_comment:
-          type: string
-
-    ExperimentStarted:
-      type: object
-      properties:
-        id:
-          type: string
-        status:
-          type: string
-          enum: [active]
-        started_at:
-          type: string
-          format: date-time
-        started_by:
-          type: string
-
-    ExperimentPaused:
-      type: object
-      properties:
-        id:
-          type: string
-        status:
-          type: string
-          enum: [paused]
-        paused_at:
-          type: string
-          format: date-time
-        pause_reason:
-          type: string
-
-    ExperimentResumed:
-      type: object
-      properties:
-        id:
-          type: string
-        status:
-          type: string
-          enum: [active]
-        resumed_at:
-          type: string
-          format: date-time
-
-    ExperimentStopped:
-      type: object
-      properties:
-        id:
-          type: string
-        status:
-          type: string
-          enum: [stopped]
-        stopped_at:
-          type: string
-          format: date-time
-        stop_reason:
-          type: string
+            $ref: '#/components/schemas/ExperimentReview'
 
     ConcludeExperimentRequest:
       type: object
-      required: [outcome, reasoning, decision_maker]
+      required: [ outcome, reasoning ]
       properties:
         outcome:
-          type: string
-          enum: [rollout, rollback, no_effect]
+          $ref: '#/components/schemas/ExperimentOutcome'
         winning_variant_id:
           type: string
+          nullable: true
         reasoning:
           type: string
-        decision_maker:
-          type: string
+          minLength: 3
+          maxLength: 500
 
-    ExperimentConcluded:
-      type: object
-      properties:
-        id:
-          type: string
-        status:
-          type: string
-          enum: [concluded]
-        outcome:
-          type: string
-        winning_variant_id:
-          type: string
-        reasoning:
-          type: string
-        concluded_at:
-          type: string
-          format: date-time
-        concluded_by:
-          type: string
 
     # ========== RUNTIME DECISION ==========
     DecideRequest:
@@ -1466,15 +2143,10 @@ components:
         subject_attributes:
           type: object
           additionalProperties: true
-        fallback_value:
-          oneOf:
-            - type: string
-            - type: number
-            - type: boolean
-            - type: object
 
     DecisionResponse:
       type: object
+      required: [decision_id, feature_key, value, in_experiment, reason]
       properties:
         decision_id:
           type: string
@@ -1516,29 +2188,21 @@ components:
 
     BulkDecideRequest:
       type: object
-      required: [subject_id, features]
+      required: [subject_id, feature_keys]
       properties:
         subject_id:
           type: string
         subject_attributes:
           type: object
-        features:
+          additionalProperties: true
+        feature_keys:
           type: array
           items:
-            type: object
-            required: [feature_key]
-            properties:
-              feature_key:
-                type: string
-              fallback_value:
-                oneOf:
-                  - type: string
-                  - type: number
-                  - type: boolean
-                  - type: object
+            type: string
 
     BulkDecisionResponse:
       type: object
+      required: [subject_id, decisions]
       properties:
         subject_id:
           type: string
@@ -1547,10 +2211,136 @@ components:
           items:
             $ref: '#/components/schemas/DecisionResponse'
 
+    # ========== EVENT LIBRARY ==========
+
+    EventStatus:
+      type: string
+      enum: [active, archived]
+
+    EventCategory:
+      type: string
+      enum: [exposure, conversion, diagnostic]
+    EventPropertyType:
+      type: string
+      enum: [number, boolean, string]
+    EventProperty:
+      type: object
+      required:
+        - name
+        - type
+      
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: "button_id"
+        type:
+          $ref: '#/components/schemas/EventPropertyType'
+          
+    EventLibraryItem:
+      type: object
+      required:
+        - id
+        - name
+        - category
+        - requires_exposure
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          $ref: '#/components/schemas/EventCategory'
+        requires_exposure:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/EventStatus'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        properties:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventProperty'
+
+    EventCreate:
+      type: object
+      required:
+        - name
+        - category
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          $ref: '#/components/schemas/EventCategory'
+        requires_exposure:
+          type: boolean
+          default: true
+        properties:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventProperty'
+
+    EventUpdate:
+      type: object
+      required:
+        - description
+        - category
+        - requires_exposure
+        - status
+      properties:
+        description:
+          type: string
+        category:
+          $ref: '#/components/schemas/EventCategory'
+        requires_exposure:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/EventStatus'
+        properties:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventProperty'
+
+    EventListResponse:
+      type: object
+      required:
+        - items
+        - total
+        - page
+        - size
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventLibraryItem'
+        total:
+          type: integer
+          description: All items with filter
+        page:
+          type: integer
+          description: Number of page
+        size:
+          type: integer
+          description: Page size
+
     # ========== EVENTS ==========
     Event:
       type: object
-      required: [event_type, subject_id, timestamp]
+      required: [event_type, event_name, subject_id, decision_id, experiment_id, variant_id, timestamp, idempotency_key]
       properties:
         event_type:
           type: string
@@ -1561,18 +2351,26 @@ components:
           type: string
         decision_id:
           type: string
+        experiment_id:
+          type: string
+        variant_id:
+          type: string
         timestamp:
           type: string
           format: date-time
         properties:
           type: object
-        value:
-          type: number
+          additionalProperties:
+            oneOf:
+              - type: string
+              - type: number
+              - type: boolean
         idempotency_key:
           type: string
 
     EventAccepted:
       type: object
+      required: [event_id, status]
       properties:
         event_id:
           type: string
@@ -1582,6 +2380,7 @@ components:
 
     BatchEventResponse:
       type: object
+      required: [batch_id, accepted, rejected]
       properties:
         batch_id:
           type: string
@@ -1592,6 +2391,7 @@ components:
 
     EventStats:
       type: object
+      required: [period_hours, events_received, events_processed, events_rejected]
       properties:
         period_hours:
           type: integer
@@ -1607,6 +2407,10 @@ components:
             type: integer
 
     # ========== METRICS ==========
+    MetricStatus:
+      type: string
+      enum: [active, archived]
+
     MetricType:
       type: string
       enum:
@@ -1615,6 +2419,7 @@ components:
         - avg_value
         - sum_value
         - error_rate
+        - p95_value
 
     MetricDirection:
       type: string
@@ -1622,57 +2427,84 @@ components:
 
     CreateMetricRequest:
       type: object
-      required: [key, name, metric_type, event_name, direction]
+      required: [key, name, metric_type, event_name, property_id, direction]
       properties:
+        key:
+          type: string
+          pattern: '^[a-z0-9_]+$'
+          minLength: 3
+          maxLength: 100
+        name:
+          type: string
+          minLength: 3
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 300
+        metric_type:
+          $ref: '#/components/schemas/MetricType'
+        event_name:
+          type: string
+        property_id:
+          type: string
+          format: uuid
+        value_field:
+          type: string
+        direction:
+          $ref: '#/components/schemas/MetricDirection'
+
+    Metric:
+      type: object
+      required: [id, key, name, metric_type, event_name, direction, status, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
         key:
           type: string
         name:
           type: string
         description:
           type: string
+          nullable: true
         metric_type:
           $ref: '#/components/schemas/MetricType'
         event_name:
           type: string
-        direction:
-          $ref: '#/components/schemas/MetricDirection'
-        owner_team:
+        property_id:
           type: string
-
-    Metric:
-      type: object
-      properties:
-        id:
-          type: string
-        key:
-          type: string
-        name:
-          type: string
-        metric_type:
-          $ref: '#/components/schemas/MetricType'
-        event_name:
+          format: uuid
+        value_field:
           type: string
         direction:
           $ref: '#/components/schemas/MetricDirection'
+        status:
+          $ref: '#/components/schemas/MetricStatus'
         created_at:
+          type: string
+          format: date-time
+        updated_at:
           type: string
           format: date-time
 
     MetricDetails:
       allOf:
         - $ref: '#/components/schemas/Metric'
-        - type: object
-          properties:
-            experiments_using:
-              type: integer
 
     MetricList:
       type: object
+      required: [data, page, limit, total]
       properties:
         data:
           type: array
           items:
             $ref: '#/components/schemas/Metric'
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
 
     # ========== REPORTING ==========
     ExperimentReport:
@@ -1903,6 +2735,7 @@ components:
     # ========== ERRORS ==========
     ValidationError:
       type: object
+      required: [error]
       properties:
         error:
           type: string
@@ -1911,6 +2744,7 @@ components:
           type: array
           items:
             type: object
+            required: [field, error, message]
             properties:
               field:
                 type: string
@@ -1918,9 +2752,18 @@ components:
                 type: string
               message:
                 type: string
-
+    ConflictError:
+      type: object
+      required: [ error, message ]
+      properties:
+        error:
+          type: string
+          example: conflict
+        message:
+          type: string
     NotFoundError:
       type: object
+      required: [error, message]
       properties:
         error:
           type: string
@@ -1929,13 +2772,51 @@ components:
           type: string
 
   responses:
+    Unauthorized:
+      description: Unauthorized - Missing or invalid authentication token
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error, message]
+            properties:
+              error:
+                type: string
+                example: unauthorized
+              message:
+                type: string
+                example: Missing or invalid authentication token
+
+    Forbidden:
+      description: Forbidden - Insufficient permissions
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error, message]
+            properties:
+              error:
+                type: string
+                example: forbidden
+              message:
+                type: string
+                example: Insufficient permissions for this action
+              required_role:
+                type: string
+                example: admin
     ValidationError:
       description: Validation error
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ValidationError'
-    
+    ConflictError:
+      description: Conflict error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ConflictError'
+
     NotFound:
       description: Resource not found
       content:

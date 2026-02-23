@@ -3,53 +3,32 @@
 package lottyV1
 
 import (
-	"io"
 	"time"
 
 	"github.com/go-faster/errors"
 	"github.com/go-faster/jx"
+	"github.com/google/uuid"
 )
-
-// Ref: #/components/schemas/ApprovalRequest
-type ApprovalRequest struct {
-	ApproverID string    `json:"approver_id"`
-	Comment    OptString `json:"comment"`
-}
-
-// GetApproverID returns the value of ApproverID.
-func (s *ApprovalRequest) GetApproverID() string {
-	return s.ApproverID
-}
-
-// GetComment returns the value of Comment.
-func (s *ApprovalRequest) GetComment() OptString {
-	return s.Comment
-}
-
-// SetApproverID sets the value of ApproverID.
-func (s *ApprovalRequest) SetApproverID(val string) {
-	s.ApproverID = val
-}
-
-// SetComment sets the value of Comment.
-func (s *ApprovalRequest) SetComment(val OptString) {
-	s.Comment = val
-}
 
 // Ref: #/components/schemas/ApprovalStatusDetails
 type ApprovalStatusDetails struct {
-	ExperimentID       OptString                                `json:"experiment_id"`
-	Status             OptExperimentStatus                      `json:"status"`
-	ApprovalThreshold  OptInt                                   `json:"approval_threshold"`
-	ApprovalsCount     OptInt                                   `json:"approvals_count"`
-	ApprovalsRemaining OptInt                                   `json:"approvals_remaining"`
-	Reviewers          []ApprovalStatusDetailsReviewersItem     `json:"reviewers"`
-	ReviewHistory      []ApprovalStatusDetailsReviewHistoryItem `json:"review_history"`
+	ExperimentID       OptUUID             `json:"experiment_id"`
+	ExperimentVersion  OptInt              `json:"experiment_version"`
+	Status             OptExperimentStatus `json:"status"`
+	ApprovalThreshold  OptInt              `json:"approval_threshold"`
+	ApprovalsCount     OptInt              `json:"approvals_count"`
+	ApprovalsRemaining OptInt              `json:"approvals_remaining"`
+	Reviews            []ExperimentReview  `json:"reviews"`
 }
 
 // GetExperimentID returns the value of ExperimentID.
-func (s *ApprovalStatusDetails) GetExperimentID() OptString {
+func (s *ApprovalStatusDetails) GetExperimentID() OptUUID {
 	return s.ExperimentID
+}
+
+// GetExperimentVersion returns the value of ExperimentVersion.
+func (s *ApprovalStatusDetails) GetExperimentVersion() OptInt {
+	return s.ExperimentVersion
 }
 
 // GetStatus returns the value of Status.
@@ -72,19 +51,19 @@ func (s *ApprovalStatusDetails) GetApprovalsRemaining() OptInt {
 	return s.ApprovalsRemaining
 }
 
-// GetReviewers returns the value of Reviewers.
-func (s *ApprovalStatusDetails) GetReviewers() []ApprovalStatusDetailsReviewersItem {
-	return s.Reviewers
-}
-
-// GetReviewHistory returns the value of ReviewHistory.
-func (s *ApprovalStatusDetails) GetReviewHistory() []ApprovalStatusDetailsReviewHistoryItem {
-	return s.ReviewHistory
+// GetReviews returns the value of Reviews.
+func (s *ApprovalStatusDetails) GetReviews() []ExperimentReview {
+	return s.Reviews
 }
 
 // SetExperimentID sets the value of ExperimentID.
-func (s *ApprovalStatusDetails) SetExperimentID(val OptString) {
+func (s *ApprovalStatusDetails) SetExperimentID(val OptUUID) {
 	s.ExperimentID = val
+}
+
+// SetExperimentVersion sets the value of ExperimentVersion.
+func (s *ApprovalStatusDetails) SetExperimentVersion(val OptInt) {
+	s.ExperimentVersion = val
 }
 
 // SetStatus sets the value of Status.
@@ -107,197 +86,159 @@ func (s *ApprovalStatusDetails) SetApprovalsRemaining(val OptInt) {
 	s.ApprovalsRemaining = val
 }
 
-// SetReviewers sets the value of Reviewers.
-func (s *ApprovalStatusDetails) SetReviewers(val []ApprovalStatusDetailsReviewersItem) {
-	s.Reviewers = val
-}
-
-// SetReviewHistory sets the value of ReviewHistory.
-func (s *ApprovalStatusDetails) SetReviewHistory(val []ApprovalStatusDetailsReviewHistoryItem) {
-	s.ReviewHistory = val
+// SetReviews sets the value of Reviews.
+func (s *ApprovalStatusDetails) SetReviews(val []ExperimentReview) {
+	s.Reviews = val
 }
 
 func (*ApprovalStatusDetails) getApprovalStatusRes() {}
 
-type ApprovalStatusDetailsReviewHistoryItem struct {
-	Action     OptString   `json:"action"`
-	ApproverID OptString   `json:"approver_id"`
-	Comment    OptString   `json:"comment"`
-	Timestamp  OptDateTime `json:"timestamp"`
-}
-
-// GetAction returns the value of Action.
-func (s *ApprovalStatusDetailsReviewHistoryItem) GetAction() OptString {
-	return s.Action
-}
-
-// GetApproverID returns the value of ApproverID.
-func (s *ApprovalStatusDetailsReviewHistoryItem) GetApproverID() OptString {
-	return s.ApproverID
-}
-
-// GetComment returns the value of Comment.
-func (s *ApprovalStatusDetailsReviewHistoryItem) GetComment() OptString {
-	return s.Comment
-}
-
-// GetTimestamp returns the value of Timestamp.
-func (s *ApprovalStatusDetailsReviewHistoryItem) GetTimestamp() OptDateTime {
-	return s.Timestamp
-}
-
-// SetAction sets the value of Action.
-func (s *ApprovalStatusDetailsReviewHistoryItem) SetAction(val OptString) {
-	s.Action = val
-}
-
-// SetApproverID sets the value of ApproverID.
-func (s *ApprovalStatusDetailsReviewHistoryItem) SetApproverID(val OptString) {
-	s.ApproverID = val
-}
-
-// SetComment sets the value of Comment.
-func (s *ApprovalStatusDetailsReviewHistoryItem) SetComment(val OptString) {
-	s.Comment = val
-}
-
-// SetTimestamp sets the value of Timestamp.
-func (s *ApprovalStatusDetailsReviewHistoryItem) SetTimestamp(val OptDateTime) {
-	s.Timestamp = val
-}
-
-type ApprovalStatusDetailsReviewersItem struct {
-	ApproverID OptString                                   `json:"approver_id"`
-	Status     OptApprovalStatusDetailsReviewersItemStatus `json:"status"`
-	Comment    OptString                                   `json:"comment"`
-	ReviewedAt OptNilDateTime                              `json:"reviewed_at"`
-}
-
-// GetApproverID returns the value of ApproverID.
-func (s *ApprovalStatusDetailsReviewersItem) GetApproverID() OptString {
-	return s.ApproverID
+type ApproveExperimentOK struct {
+	Status             OptExperimentStatus `json:"status"`
+	ApprovalsCount     OptInt              `json:"approvals_count"`
+	ApprovalsRemaining OptInt              `json:"approvals_remaining"`
 }
 
 // GetStatus returns the value of Status.
-func (s *ApprovalStatusDetailsReviewersItem) GetStatus() OptApprovalStatusDetailsReviewersItemStatus {
+func (s *ApproveExperimentOK) GetStatus() OptExperimentStatus {
 	return s.Status
 }
 
-// GetComment returns the value of Comment.
-func (s *ApprovalStatusDetailsReviewersItem) GetComment() OptString {
-	return s.Comment
+// GetApprovalsCount returns the value of ApprovalsCount.
+func (s *ApproveExperimentOK) GetApprovalsCount() OptInt {
+	return s.ApprovalsCount
 }
 
-// GetReviewedAt returns the value of ReviewedAt.
-func (s *ApprovalStatusDetailsReviewersItem) GetReviewedAt() OptNilDateTime {
-	return s.ReviewedAt
-}
-
-// SetApproverID sets the value of ApproverID.
-func (s *ApprovalStatusDetailsReviewersItem) SetApproverID(val OptString) {
-	s.ApproverID = val
+// GetApprovalsRemaining returns the value of ApprovalsRemaining.
+func (s *ApproveExperimentOK) GetApprovalsRemaining() OptInt {
+	return s.ApprovalsRemaining
 }
 
 // SetStatus sets the value of Status.
-func (s *ApprovalStatusDetailsReviewersItem) SetStatus(val OptApprovalStatusDetailsReviewersItemStatus) {
+func (s *ApproveExperimentOK) SetStatus(val OptExperimentStatus) {
 	s.Status = val
 }
 
+// SetApprovalsCount sets the value of ApprovalsCount.
+func (s *ApproveExperimentOK) SetApprovalsCount(val OptInt) {
+	s.ApprovalsCount = val
+}
+
+// SetApprovalsRemaining sets the value of ApprovalsRemaining.
+func (s *ApproveExperimentOK) SetApprovalsRemaining(val OptInt) {
+	s.ApprovalsRemaining = val
+}
+
+func (*ApproveExperimentOK) approveExperimentRes() {}
+
+type ApproveExperimentReq struct {
+	Comment OptNilString `json:"comment"`
+}
+
+// GetComment returns the value of Comment.
+func (s *ApproveExperimentReq) GetComment() OptNilString {
+	return s.Comment
+}
+
 // SetComment sets the value of Comment.
-func (s *ApprovalStatusDetailsReviewersItem) SetComment(val OptString) {
+func (s *ApproveExperimentReq) SetComment(val OptNilString) {
 	s.Comment = val
 }
 
-// SetReviewedAt sets the value of ReviewedAt.
-func (s *ApprovalStatusDetailsReviewersItem) SetReviewedAt(val OptNilDateTime) {
-	s.ReviewedAt = val
+// Ref: #/components/schemas/ApproverGroup
+type ApproverGroup struct {
+	ID             string   `json:"id"`
+	ExperimenterID string   `json:"experimenter_id"`
+	Approvers      []string `json:"approvers"`
+	// Minimum approvals required.
+	ApprovalThreshold int `json:"approval_threshold"`
 }
 
-type ApprovalStatusDetailsReviewersItemStatus string
-
-const (
-	ApprovalStatusDetailsReviewersItemStatusPending  ApprovalStatusDetailsReviewersItemStatus = "pending"
-	ApprovalStatusDetailsReviewersItemStatusApproved ApprovalStatusDetailsReviewersItemStatus = "approved"
-	ApprovalStatusDetailsReviewersItemStatusRejected ApprovalStatusDetailsReviewersItemStatus = "rejected"
-)
-
-// AllValues returns all ApprovalStatusDetailsReviewersItemStatus values.
-func (ApprovalStatusDetailsReviewersItemStatus) AllValues() []ApprovalStatusDetailsReviewersItemStatus {
-	return []ApprovalStatusDetailsReviewersItemStatus{
-		ApprovalStatusDetailsReviewersItemStatusPending,
-		ApprovalStatusDetailsReviewersItemStatusApproved,
-		ApprovalStatusDetailsReviewersItemStatusRejected,
-	}
+// GetID returns the value of ID.
+func (s *ApproverGroup) GetID() string {
+	return s.ID
 }
 
-// MarshalText implements encoding.TextMarshaler.
-func (s ApprovalStatusDetailsReviewersItemStatus) MarshalText() ([]byte, error) {
-	switch s {
-	case ApprovalStatusDetailsReviewersItemStatusPending:
-		return []byte(s), nil
-	case ApprovalStatusDetailsReviewersItemStatusApproved:
-		return []byte(s), nil
-	case ApprovalStatusDetailsReviewersItemStatusRejected:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
+// GetExperimenterID returns the value of ExperimenterID.
+func (s *ApproverGroup) GetExperimenterID() string {
+	return s.ExperimenterID
 }
 
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ApprovalStatusDetailsReviewersItemStatus) UnmarshalText(data []byte) error {
-	switch ApprovalStatusDetailsReviewersItemStatus(data) {
-	case ApprovalStatusDetailsReviewersItemStatusPending:
-		*s = ApprovalStatusDetailsReviewersItemStatusPending
-		return nil
-	case ApprovalStatusDetailsReviewersItemStatusApproved:
-		*s = ApprovalStatusDetailsReviewersItemStatusApproved
-		return nil
-	case ApprovalStatusDetailsReviewersItemStatusRejected:
-		*s = ApprovalStatusDetailsReviewersItemStatusRejected
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
+// GetApprovers returns the value of Approvers.
+func (s *ApproverGroup) GetApprovers() []string {
+	return s.Approvers
 }
+
+// GetApprovalThreshold returns the value of ApprovalThreshold.
+func (s *ApproverGroup) GetApprovalThreshold() int {
+	return s.ApprovalThreshold
+}
+
+// SetID sets the value of ID.
+func (s *ApproverGroup) SetID(val string) {
+	s.ID = val
+}
+
+// SetExperimenterID sets the value of ExperimenterID.
+func (s *ApproverGroup) SetExperimenterID(val string) {
+	s.ExperimenterID = val
+}
+
+// SetApprovers sets the value of Approvers.
+func (s *ApproverGroup) SetApprovers(val []string) {
+	s.Approvers = val
+}
+
+// SetApprovalThreshold sets the value of ApprovalThreshold.
+func (s *ApproverGroup) SetApprovalThreshold(val int) {
+	s.ApprovalThreshold = val
+}
+
+func (*ApproverGroup) getApproverGroupRes() {}
+func (*ApproverGroup) setApproverGroupRes() {}
 
 type ArchiveFeatureOK struct {
-	Message    OptString   `json:"message"`
-	Key        OptString   `json:"key"`
-	ArchivedAt OptDateTime `json:"archived_at"`
+	Message    string    `json:"message"`
+	Key        string    `json:"key"`
+	ArchivedAt time.Time `json:"archived_at"`
 }
 
 // GetMessage returns the value of Message.
-func (s *ArchiveFeatureOK) GetMessage() OptString {
+func (s *ArchiveFeatureOK) GetMessage() string {
 	return s.Message
 }
 
 // GetKey returns the value of Key.
-func (s *ArchiveFeatureOK) GetKey() OptString {
+func (s *ArchiveFeatureOK) GetKey() string {
 	return s.Key
 }
 
 // GetArchivedAt returns the value of ArchivedAt.
-func (s *ArchiveFeatureOK) GetArchivedAt() OptDateTime {
+func (s *ArchiveFeatureOK) GetArchivedAt() time.Time {
 	return s.ArchivedAt
 }
 
 // SetMessage sets the value of Message.
-func (s *ArchiveFeatureOK) SetMessage(val OptString) {
+func (s *ArchiveFeatureOK) SetMessage(val string) {
 	s.Message = val
 }
 
 // SetKey sets the value of Key.
-func (s *ArchiveFeatureOK) SetKey(val OptString) {
+func (s *ArchiveFeatureOK) SetKey(val string) {
 	s.Key = val
 }
 
 // SetArchivedAt sets the value of ArchivedAt.
-func (s *ArchiveFeatureOK) SetArchivedAt(val OptDateTime) {
+func (s *ArchiveFeatureOK) SetArchivedAt(val time.Time) {
 	s.ArchivedAt = val
 }
 
 func (*ArchiveFeatureOK) archiveFeatureRes() {}
+
+// ArchiveMetricNoContent is response for ArchiveMetric operation.
+type ArchiveMetricNoContent struct{}
+
+func (*ArchiveMetricNoContent) archiveMetricRes() {}
 
 // Ref: #/components/schemas/AttributionDetails
 type AttributionDetails struct {
@@ -353,6 +294,8 @@ func (s *AuditLog) SetData(val []AuditLogDataItem) {
 	s.Data = val
 }
 
+func (*AuditLog) getAuditLogRes() {}
+
 type AuditLogDataItem struct {
 	Timestamp    OptDateTime `json:"timestamp"`
 	ExperimentID OptString   `json:"experiment_id"`
@@ -402,39 +345,64 @@ func (s *AuditLogDataItem) SetUserID(val OptString) {
 
 // Ref: #/components/schemas/BatchEventResponse
 type BatchEventResponse struct {
-	BatchID  OptString `json:"batch_id"`
-	Accepted OptInt    `json:"accepted"`
-	Rejected OptInt    `json:"rejected"`
+	BatchID  string `json:"batch_id"`
+	Accepted int    `json:"accepted"`
+	Rejected int    `json:"rejected"`
 }
 
 // GetBatchID returns the value of BatchID.
-func (s *BatchEventResponse) GetBatchID() OptString {
+func (s *BatchEventResponse) GetBatchID() string {
 	return s.BatchID
 }
 
 // GetAccepted returns the value of Accepted.
-func (s *BatchEventResponse) GetAccepted() OptInt {
+func (s *BatchEventResponse) GetAccepted() int {
 	return s.Accepted
 }
 
 // GetRejected returns the value of Rejected.
-func (s *BatchEventResponse) GetRejected() OptInt {
+func (s *BatchEventResponse) GetRejected() int {
 	return s.Rejected
 }
 
 // SetBatchID sets the value of BatchID.
-func (s *BatchEventResponse) SetBatchID(val OptString) {
+func (s *BatchEventResponse) SetBatchID(val string) {
 	s.BatchID = val
 }
 
 // SetAccepted sets the value of Accepted.
-func (s *BatchEventResponse) SetAccepted(val OptInt) {
+func (s *BatchEventResponse) SetAccepted(val int) {
 	s.Accepted = val
 }
 
 // SetRejected sets the value of Rejected.
-func (s *BatchEventResponse) SetRejected(val OptInt) {
+func (s *BatchEventResponse) SetRejected(val int) {
 	s.Rejected = val
+}
+
+type BearerAuth struct {
+	Token string
+	Roles []string
+}
+
+// GetToken returns the value of Token.
+func (s *BearerAuth) GetToken() string {
+	return s.Token
+}
+
+// GetRoles returns the value of Roles.
+func (s *BearerAuth) GetRoles() []string {
+	return s.Roles
+}
+
+// SetToken sets the value of Token.
+func (s *BearerAuth) SetToken(val string) {
+	s.Token = val
+}
+
+// SetRoles sets the value of Roles.
+func (s *BearerAuth) SetRoles(val []string) {
+	s.Roles = val
 }
 
 // Ref: #/components/schemas/BreachHistory
@@ -462,6 +430,8 @@ func (s *BreachHistory) SetTotalBreaches(val OptInt) {
 func (s *BreachHistory) SetBreaches(val []BreachHistoryBreachesItem) {
 	s.Breaches = val
 }
+
+func (*BreachHistory) getGuardrailBreachesRes() {}
 
 type BreachHistoryBreachesItem struct {
 	BreachID            OptString   `json:"breach_id"`
@@ -567,9 +537,9 @@ func (s *BreachHistoryBreachesItem) SetActionTaken(val OptString) {
 
 // Ref: #/components/schemas/BulkDecideRequest
 type BulkDecideRequest struct {
-	SubjectID         string                              `json:"subject_id"`
-	SubjectAttributes *BulkDecideRequestSubjectAttributes `json:"subject_attributes"`
-	Features          []BulkDecideRequestFeaturesItem     `json:"features"`
+	SubjectID         string                                `json:"subject_id"`
+	SubjectAttributes OptBulkDecideRequestSubjectAttributes `json:"subject_attributes"`
+	FeatureKeys       []string                              `json:"feature_keys"`
 }
 
 // GetSubjectID returns the value of SubjectID.
@@ -578,13 +548,13 @@ func (s *BulkDecideRequest) GetSubjectID() string {
 }
 
 // GetSubjectAttributes returns the value of SubjectAttributes.
-func (s *BulkDecideRequest) GetSubjectAttributes() *BulkDecideRequestSubjectAttributes {
+func (s *BulkDecideRequest) GetSubjectAttributes() OptBulkDecideRequestSubjectAttributes {
 	return s.SubjectAttributes
 }
 
-// GetFeatures returns the value of Features.
-func (s *BulkDecideRequest) GetFeatures() []BulkDecideRequestFeaturesItem {
-	return s.Features
+// GetFeatureKeys returns the value of FeatureKeys.
+func (s *BulkDecideRequest) GetFeatureKeys() []string {
+	return s.FeatureKeys
 }
 
 // SetSubjectID sets the value of SubjectID.
@@ -593,176 +563,34 @@ func (s *BulkDecideRequest) SetSubjectID(val string) {
 }
 
 // SetSubjectAttributes sets the value of SubjectAttributes.
-func (s *BulkDecideRequest) SetSubjectAttributes(val *BulkDecideRequestSubjectAttributes) {
+func (s *BulkDecideRequest) SetSubjectAttributes(val OptBulkDecideRequestSubjectAttributes) {
 	s.SubjectAttributes = val
 }
 
-// SetFeatures sets the value of Features.
-func (s *BulkDecideRequest) SetFeatures(val []BulkDecideRequestFeaturesItem) {
-	s.Features = val
+// SetFeatureKeys sets the value of FeatureKeys.
+func (s *BulkDecideRequest) SetFeatureKeys(val []string) {
+	s.FeatureKeys = val
 }
 
-type BulkDecideRequestFeaturesItem struct {
-	FeatureKey    string                                        `json:"feature_key"`
-	FallbackValue OptBulkDecideRequestFeaturesItemFallbackValue `json:"fallback_value"`
-}
+type BulkDecideRequestSubjectAttributes map[string]jx.Raw
 
-// GetFeatureKey returns the value of FeatureKey.
-func (s *BulkDecideRequestFeaturesItem) GetFeatureKey() string {
-	return s.FeatureKey
-}
-
-// GetFallbackValue returns the value of FallbackValue.
-func (s *BulkDecideRequestFeaturesItem) GetFallbackValue() OptBulkDecideRequestFeaturesItemFallbackValue {
-	return s.FallbackValue
-}
-
-// SetFeatureKey sets the value of FeatureKey.
-func (s *BulkDecideRequestFeaturesItem) SetFeatureKey(val string) {
-	s.FeatureKey = val
-}
-
-// SetFallbackValue sets the value of FallbackValue.
-func (s *BulkDecideRequestFeaturesItem) SetFallbackValue(val OptBulkDecideRequestFeaturesItemFallbackValue) {
-	s.FallbackValue = val
-}
-
-// BulkDecideRequestFeaturesItemFallbackValue represents sum type.
-type BulkDecideRequestFeaturesItemFallbackValue struct {
-	Type                                        BulkDecideRequestFeaturesItemFallbackValueType // switch on this field
-	String                                      string
-	Float64                                     float64
-	Bool                                        bool
-	BulkDecideRequestFeaturesItemFallbackValue3 BulkDecideRequestFeaturesItemFallbackValue3
-}
-
-// BulkDecideRequestFeaturesItemFallbackValueType is oneOf type of BulkDecideRequestFeaturesItemFallbackValue.
-type BulkDecideRequestFeaturesItemFallbackValueType string
-
-// Possible values for BulkDecideRequestFeaturesItemFallbackValueType.
-const (
-	StringBulkDecideRequestFeaturesItemFallbackValue                                      BulkDecideRequestFeaturesItemFallbackValueType = "string"
-	Float64BulkDecideRequestFeaturesItemFallbackValue                                     BulkDecideRequestFeaturesItemFallbackValueType = "float64"
-	BoolBulkDecideRequestFeaturesItemFallbackValue                                        BulkDecideRequestFeaturesItemFallbackValueType = "bool"
-	BulkDecideRequestFeaturesItemFallbackValue3BulkDecideRequestFeaturesItemFallbackValue BulkDecideRequestFeaturesItemFallbackValueType = "BulkDecideRequestFeaturesItemFallbackValue3"
-)
-
-// IsString reports whether BulkDecideRequestFeaturesItemFallbackValue is string.
-func (s BulkDecideRequestFeaturesItemFallbackValue) IsString() bool {
-	return s.Type == StringBulkDecideRequestFeaturesItemFallbackValue
-}
-
-// IsFloat64 reports whether BulkDecideRequestFeaturesItemFallbackValue is float64.
-func (s BulkDecideRequestFeaturesItemFallbackValue) IsFloat64() bool {
-	return s.Type == Float64BulkDecideRequestFeaturesItemFallbackValue
-}
-
-// IsBool reports whether BulkDecideRequestFeaturesItemFallbackValue is bool.
-func (s BulkDecideRequestFeaturesItemFallbackValue) IsBool() bool {
-	return s.Type == BoolBulkDecideRequestFeaturesItemFallbackValue
-}
-
-// IsBulkDecideRequestFeaturesItemFallbackValue3 reports whether BulkDecideRequestFeaturesItemFallbackValue is BulkDecideRequestFeaturesItemFallbackValue3.
-func (s BulkDecideRequestFeaturesItemFallbackValue) IsBulkDecideRequestFeaturesItemFallbackValue3() bool {
-	return s.Type == BulkDecideRequestFeaturesItemFallbackValue3BulkDecideRequestFeaturesItemFallbackValue
-}
-
-// SetString sets BulkDecideRequestFeaturesItemFallbackValue to string.
-func (s *BulkDecideRequestFeaturesItemFallbackValue) SetString(v string) {
-	s.Type = StringBulkDecideRequestFeaturesItemFallbackValue
-	s.String = v
-}
-
-// GetString returns string and true boolean if BulkDecideRequestFeaturesItemFallbackValue is string.
-func (s BulkDecideRequestFeaturesItemFallbackValue) GetString() (v string, ok bool) {
-	if !s.IsString() {
-		return v, false
+func (s *BulkDecideRequestSubjectAttributes) init() BulkDecideRequestSubjectAttributes {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
 	}
-	return s.String, true
+	return m
 }
-
-// NewStringBulkDecideRequestFeaturesItemFallbackValue returns new BulkDecideRequestFeaturesItemFallbackValue from string.
-func NewStringBulkDecideRequestFeaturesItemFallbackValue(v string) BulkDecideRequestFeaturesItemFallbackValue {
-	var s BulkDecideRequestFeaturesItemFallbackValue
-	s.SetString(v)
-	return s
-}
-
-// SetFloat64 sets BulkDecideRequestFeaturesItemFallbackValue to float64.
-func (s *BulkDecideRequestFeaturesItemFallbackValue) SetFloat64(v float64) {
-	s.Type = Float64BulkDecideRequestFeaturesItemFallbackValue
-	s.Float64 = v
-}
-
-// GetFloat64 returns float64 and true boolean if BulkDecideRequestFeaturesItemFallbackValue is float64.
-func (s BulkDecideRequestFeaturesItemFallbackValue) GetFloat64() (v float64, ok bool) {
-	if !s.IsFloat64() {
-		return v, false
-	}
-	return s.Float64, true
-}
-
-// NewFloat64BulkDecideRequestFeaturesItemFallbackValue returns new BulkDecideRequestFeaturesItemFallbackValue from float64.
-func NewFloat64BulkDecideRequestFeaturesItemFallbackValue(v float64) BulkDecideRequestFeaturesItemFallbackValue {
-	var s BulkDecideRequestFeaturesItemFallbackValue
-	s.SetFloat64(v)
-	return s
-}
-
-// SetBool sets BulkDecideRequestFeaturesItemFallbackValue to bool.
-func (s *BulkDecideRequestFeaturesItemFallbackValue) SetBool(v bool) {
-	s.Type = BoolBulkDecideRequestFeaturesItemFallbackValue
-	s.Bool = v
-}
-
-// GetBool returns bool and true boolean if BulkDecideRequestFeaturesItemFallbackValue is bool.
-func (s BulkDecideRequestFeaturesItemFallbackValue) GetBool() (v bool, ok bool) {
-	if !s.IsBool() {
-		return v, false
-	}
-	return s.Bool, true
-}
-
-// NewBoolBulkDecideRequestFeaturesItemFallbackValue returns new BulkDecideRequestFeaturesItemFallbackValue from bool.
-func NewBoolBulkDecideRequestFeaturesItemFallbackValue(v bool) BulkDecideRequestFeaturesItemFallbackValue {
-	var s BulkDecideRequestFeaturesItemFallbackValue
-	s.SetBool(v)
-	return s
-}
-
-// SetBulkDecideRequestFeaturesItemFallbackValue3 sets BulkDecideRequestFeaturesItemFallbackValue to BulkDecideRequestFeaturesItemFallbackValue3.
-func (s *BulkDecideRequestFeaturesItemFallbackValue) SetBulkDecideRequestFeaturesItemFallbackValue3(v BulkDecideRequestFeaturesItemFallbackValue3) {
-	s.Type = BulkDecideRequestFeaturesItemFallbackValue3BulkDecideRequestFeaturesItemFallbackValue
-	s.BulkDecideRequestFeaturesItemFallbackValue3 = v
-}
-
-// GetBulkDecideRequestFeaturesItemFallbackValue3 returns BulkDecideRequestFeaturesItemFallbackValue3 and true boolean if BulkDecideRequestFeaturesItemFallbackValue is BulkDecideRequestFeaturesItemFallbackValue3.
-func (s BulkDecideRequestFeaturesItemFallbackValue) GetBulkDecideRequestFeaturesItemFallbackValue3() (v BulkDecideRequestFeaturesItemFallbackValue3, ok bool) {
-	if !s.IsBulkDecideRequestFeaturesItemFallbackValue3() {
-		return v, false
-	}
-	return s.BulkDecideRequestFeaturesItemFallbackValue3, true
-}
-
-// NewBulkDecideRequestFeaturesItemFallbackValue3BulkDecideRequestFeaturesItemFallbackValue returns new BulkDecideRequestFeaturesItemFallbackValue from BulkDecideRequestFeaturesItemFallbackValue3.
-func NewBulkDecideRequestFeaturesItemFallbackValue3BulkDecideRequestFeaturesItemFallbackValue(v BulkDecideRequestFeaturesItemFallbackValue3) BulkDecideRequestFeaturesItemFallbackValue {
-	var s BulkDecideRequestFeaturesItemFallbackValue
-	s.SetBulkDecideRequestFeaturesItemFallbackValue3(v)
-	return s
-}
-
-type BulkDecideRequestFeaturesItemFallbackValue3 struct{}
-
-type BulkDecideRequestSubjectAttributes struct{}
 
 // Ref: #/components/schemas/BulkDecisionResponse
 type BulkDecisionResponse struct {
-	SubjectID OptString          `json:"subject_id"`
+	SubjectID string             `json:"subject_id"`
 	Decisions []DecisionResponse `json:"decisions"`
 }
 
 // GetSubjectID returns the value of SubjectID.
-func (s *BulkDecisionResponse) GetSubjectID() OptString {
+func (s *BulkDecisionResponse) GetSubjectID() string {
 	return s.SubjectID
 }
 
@@ -772,7 +600,7 @@ func (s *BulkDecisionResponse) GetDecisions() []DecisionResponse {
 }
 
 // SetSubjectID sets the value of SubjectID.
-func (s *BulkDecisionResponse) SetSubjectID(val OptString) {
+func (s *BulkDecisionResponse) SetSubjectID(val string) {
 	s.SubjectID = val
 }
 
@@ -783,21 +611,39 @@ func (s *BulkDecisionResponse) SetDecisions(val []DecisionResponse) {
 
 func (*BulkDecisionResponse) decideBulkRes() {}
 
+type ChangeUserRoleReq struct {
+	Role UserRole `json:"role"`
+}
+
+// GetRole returns the value of Role.
+func (s *ChangeUserRoleReq) GetRole() UserRole {
+	return s.Role
+}
+
+// SetRole sets the value of Role.
+func (s *ChangeUserRoleReq) SetRole(val UserRole) {
+	s.Role = val
+}
+
+// ConcludeExperimentOK is response for ConcludeExperiment operation.
+type ConcludeExperimentOK struct{}
+
+func (*ConcludeExperimentOK) concludeExperimentRes() {}
+
 // Ref: #/components/schemas/ConcludeExperimentRequest
 type ConcludeExperimentRequest struct {
-	Outcome          ConcludeExperimentRequestOutcome `json:"outcome"`
-	WinningVariantID OptString                        `json:"winning_variant_id"`
-	Reasoning        string                           `json:"reasoning"`
-	DecisionMaker    string                           `json:"decision_maker"`
+	Outcome          ExperimentOutcome `json:"outcome"`
+	WinningVariantID OptNilString      `json:"winning_variant_id"`
+	Reasoning        string            `json:"reasoning"`
 }
 
 // GetOutcome returns the value of Outcome.
-func (s *ConcludeExperimentRequest) GetOutcome() ConcludeExperimentRequestOutcome {
+func (s *ConcludeExperimentRequest) GetOutcome() ExperimentOutcome {
 	return s.Outcome
 }
 
 // GetWinningVariantID returns the value of WinningVariantID.
-func (s *ConcludeExperimentRequest) GetWinningVariantID() OptString {
+func (s *ConcludeExperimentRequest) GetWinningVariantID() OptNilString {
 	return s.WinningVariantID
 }
 
@@ -806,18 +652,13 @@ func (s *ConcludeExperimentRequest) GetReasoning() string {
 	return s.Reasoning
 }
 
-// GetDecisionMaker returns the value of DecisionMaker.
-func (s *ConcludeExperimentRequest) GetDecisionMaker() string {
-	return s.DecisionMaker
-}
-
 // SetOutcome sets the value of Outcome.
-func (s *ConcludeExperimentRequest) SetOutcome(val ConcludeExperimentRequestOutcome) {
+func (s *ConcludeExperimentRequest) SetOutcome(val ExperimentOutcome) {
 	s.Outcome = val
 }
 
 // SetWinningVariantID sets the value of WinningVariantID.
-func (s *ConcludeExperimentRequest) SetWinningVariantID(val OptString) {
+func (s *ConcludeExperimentRequest) SetWinningVariantID(val OptNilString) {
 	s.WinningVariantID = val
 }
 
@@ -826,75 +667,51 @@ func (s *ConcludeExperimentRequest) SetReasoning(val string) {
 	s.Reasoning = val
 }
 
-// SetDecisionMaker sets the value of DecisionMaker.
-func (s *ConcludeExperimentRequest) SetDecisionMaker(val string) {
-	s.DecisionMaker = val
+// Ref: #/components/schemas/ConflictError
+type ConflictError struct {
+	Error   string `json:"error"`
+	Message string `json:"message"`
 }
 
-type ConcludeExperimentRequestOutcome string
-
-const (
-	ConcludeExperimentRequestOutcomeRollout  ConcludeExperimentRequestOutcome = "rollout"
-	ConcludeExperimentRequestOutcomeRollback ConcludeExperimentRequestOutcome = "rollback"
-	ConcludeExperimentRequestOutcomeNoEffect ConcludeExperimentRequestOutcome = "no_effect"
-)
-
-// AllValues returns all ConcludeExperimentRequestOutcome values.
-func (ConcludeExperimentRequestOutcome) AllValues() []ConcludeExperimentRequestOutcome {
-	return []ConcludeExperimentRequestOutcome{
-		ConcludeExperimentRequestOutcomeRollout,
-		ConcludeExperimentRequestOutcomeRollback,
-		ConcludeExperimentRequestOutcomeNoEffect,
-	}
+// GetError returns the value of Error.
+func (s *ConflictError) GetError() string {
+	return s.Error
 }
 
-// MarshalText implements encoding.TextMarshaler.
-func (s ConcludeExperimentRequestOutcome) MarshalText() ([]byte, error) {
-	switch s {
-	case ConcludeExperimentRequestOutcomeRollout:
-		return []byte(s), nil
-	case ConcludeExperimentRequestOutcomeRollback:
-		return []byte(s), nil
-	case ConcludeExperimentRequestOutcomeNoEffect:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
+// GetMessage returns the value of Message.
+func (s *ConflictError) GetMessage() string {
+	return s.Message
 }
 
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ConcludeExperimentRequestOutcome) UnmarshalText(data []byte) error {
-	switch ConcludeExperimentRequestOutcome(data) {
-	case ConcludeExperimentRequestOutcomeRollout:
-		*s = ConcludeExperimentRequestOutcomeRollout
-		return nil
-	case ConcludeExperimentRequestOutcomeRollback:
-		*s = ConcludeExperimentRequestOutcomeRollback
-		return nil
-	case ConcludeExperimentRequestOutcomeNoEffect:
-		*s = ConcludeExperimentRequestOutcomeNoEffect
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
+// SetError sets the value of Error.
+func (s *ConflictError) SetError(val string) {
+	s.Error = val
 }
+
+// SetMessage sets the value of Message.
+func (s *ConflictError) SetMessage(val string) {
+	s.Message = val
+}
+
+func (*ConflictError) createFeatureRes()    {}
+func (*ConflictError) createMetricRes()     {}
+func (*ConflictError) createUserRes()       {}
+func (*ConflictError) eventLibraryPostRes() {}
+func (*ConflictError) startExperimentRes()  {}
 
 // Ref: #/components/schemas/CreateExperimentRequest
 type CreateExperimentRequest struct {
-	Name                 string      `json:"name"`
-	Description          OptString   `json:"description"`
-	FeatureKey           string      `json:"feature_key"`
-	Owner                OptString   `json:"owner"`
-	Hypothesis           OptString   `json:"hypothesis"`
-	Variants             []Variant   `json:"variants"`
-	AllocationPercentage int         `json:"allocation_percentage"`
-	TargetingExpression  OptString   `json:"targeting_expression"`
-	PrimaryMetrics       []string    `json:"primary_metrics"`
-	SecondaryMetrics     []string    `json:"secondary_metrics"`
-	GuardrailExpression  OptString   `json:"guardrail_expression"`
-	ConflictDomain       OptString   `json:"conflict_domain"`
-	StartDate            OptDateTime `json:"start_date"`
-	EndDate              OptDateTime `json:"end_date"`
+	Name                 string                `json:"name"`
+	Description          OptString             `json:"description"`
+	FeatureKey           string                `json:"feature_key"`
+	Hypothesis           OptString             `json:"hypothesis"`
+	Variants             []Variant             `json:"variants"`
+	AllocationPercentage int                   `json:"allocation_percentage"`
+	TargetingExpression  OptString             `json:"targeting_expression"`
+	Metrics              []ExperimentMetric    `json:"metrics"`
+	Guardrails           []ExperimentGuardrail `json:"guardrails"`
+	ConflictDomain       OptString             `json:"conflict_domain"`
+	DurationDays         int                   `json:"duration_days"`
 }
 
 // GetName returns the value of Name.
@@ -910,11 +727,6 @@ func (s *CreateExperimentRequest) GetDescription() OptString {
 // GetFeatureKey returns the value of FeatureKey.
 func (s *CreateExperimentRequest) GetFeatureKey() string {
 	return s.FeatureKey
-}
-
-// GetOwner returns the value of Owner.
-func (s *CreateExperimentRequest) GetOwner() OptString {
-	return s.Owner
 }
 
 // GetHypothesis returns the value of Hypothesis.
@@ -937,19 +749,14 @@ func (s *CreateExperimentRequest) GetTargetingExpression() OptString {
 	return s.TargetingExpression
 }
 
-// GetPrimaryMetrics returns the value of PrimaryMetrics.
-func (s *CreateExperimentRequest) GetPrimaryMetrics() []string {
-	return s.PrimaryMetrics
+// GetMetrics returns the value of Metrics.
+func (s *CreateExperimentRequest) GetMetrics() []ExperimentMetric {
+	return s.Metrics
 }
 
-// GetSecondaryMetrics returns the value of SecondaryMetrics.
-func (s *CreateExperimentRequest) GetSecondaryMetrics() []string {
-	return s.SecondaryMetrics
-}
-
-// GetGuardrailExpression returns the value of GuardrailExpression.
-func (s *CreateExperimentRequest) GetGuardrailExpression() OptString {
-	return s.GuardrailExpression
+// GetGuardrails returns the value of Guardrails.
+func (s *CreateExperimentRequest) GetGuardrails() []ExperimentGuardrail {
+	return s.Guardrails
 }
 
 // GetConflictDomain returns the value of ConflictDomain.
@@ -957,14 +764,9 @@ func (s *CreateExperimentRequest) GetConflictDomain() OptString {
 	return s.ConflictDomain
 }
 
-// GetStartDate returns the value of StartDate.
-func (s *CreateExperimentRequest) GetStartDate() OptDateTime {
-	return s.StartDate
-}
-
-// GetEndDate returns the value of EndDate.
-func (s *CreateExperimentRequest) GetEndDate() OptDateTime {
-	return s.EndDate
+// GetDurationDays returns the value of DurationDays.
+func (s *CreateExperimentRequest) GetDurationDays() int {
+	return s.DurationDays
 }
 
 // SetName sets the value of Name.
@@ -980,11 +782,6 @@ func (s *CreateExperimentRequest) SetDescription(val OptString) {
 // SetFeatureKey sets the value of FeatureKey.
 func (s *CreateExperimentRequest) SetFeatureKey(val string) {
 	s.FeatureKey = val
-}
-
-// SetOwner sets the value of Owner.
-func (s *CreateExperimentRequest) SetOwner(val OptString) {
-	s.Owner = val
 }
 
 // SetHypothesis sets the value of Hypothesis.
@@ -1007,19 +804,14 @@ func (s *CreateExperimentRequest) SetTargetingExpression(val OptString) {
 	s.TargetingExpression = val
 }
 
-// SetPrimaryMetrics sets the value of PrimaryMetrics.
-func (s *CreateExperimentRequest) SetPrimaryMetrics(val []string) {
-	s.PrimaryMetrics = val
+// SetMetrics sets the value of Metrics.
+func (s *CreateExperimentRequest) SetMetrics(val []ExperimentMetric) {
+	s.Metrics = val
 }
 
-// SetSecondaryMetrics sets the value of SecondaryMetrics.
-func (s *CreateExperimentRequest) SetSecondaryMetrics(val []string) {
-	s.SecondaryMetrics = val
-}
-
-// SetGuardrailExpression sets the value of GuardrailExpression.
-func (s *CreateExperimentRequest) SetGuardrailExpression(val OptString) {
-	s.GuardrailExpression = val
+// SetGuardrails sets the value of Guardrails.
+func (s *CreateExperimentRequest) SetGuardrails(val []ExperimentGuardrail) {
+	s.Guardrails = val
 }
 
 // SetConflictDomain sets the value of ConflictDomain.
@@ -1027,14 +819,9 @@ func (s *CreateExperimentRequest) SetConflictDomain(val OptString) {
 	s.ConflictDomain = val
 }
 
-// SetStartDate sets the value of StartDate.
-func (s *CreateExperimentRequest) SetStartDate(val OptDateTime) {
-	s.StartDate = val
-}
-
-// SetEndDate sets the value of EndDate.
-func (s *CreateExperimentRequest) SetEndDate(val OptDateTime) {
-	s.EndDate = val
+// SetDurationDays sets the value of DurationDays.
+func (s *CreateExperimentRequest) SetDurationDays(val int) {
+	s.DurationDays = val
 }
 
 // Ref: #/components/schemas/CreateFeatureRequest
@@ -1207,7 +994,7 @@ func (s *CreateFeatureRequestDefaultValue) SetBool(v bool) {
 }
 
 // GetBool returns bool and true boolean if CreateFeatureRequestDefaultValue is bool.
-func (s CreateFeatureRequestDefaultValue) GetBool() (v bool, ok bool) {
+func (s CreateFeatureRequestDefaultValue) GetBool() (v, ok bool) {
 	if !s.IsBool() {
 		return v, false
 	}
@@ -1306,8 +1093,9 @@ type CreateMetricRequest struct {
 	Description OptString       `json:"description"`
 	MetricType  MetricType      `json:"metric_type"`
 	EventName   string          `json:"event_name"`
+	PropertyID  uuid.UUID       `json:"property_id"`
+	ValueField  OptString       `json:"value_field"`
 	Direction   MetricDirection `json:"direction"`
-	OwnerTeam   OptString       `json:"owner_team"`
 }
 
 // GetKey returns the value of Key.
@@ -1335,14 +1123,19 @@ func (s *CreateMetricRequest) GetEventName() string {
 	return s.EventName
 }
 
+// GetPropertyID returns the value of PropertyID.
+func (s *CreateMetricRequest) GetPropertyID() uuid.UUID {
+	return s.PropertyID
+}
+
+// GetValueField returns the value of ValueField.
+func (s *CreateMetricRequest) GetValueField() OptString {
+	return s.ValueField
+}
+
 // GetDirection returns the value of Direction.
 func (s *CreateMetricRequest) GetDirection() MetricDirection {
 	return s.Direction
-}
-
-// GetOwnerTeam returns the value of OwnerTeam.
-func (s *CreateMetricRequest) GetOwnerTeam() OptString {
-	return s.OwnerTeam
 }
 
 // SetKey sets the value of Key.
@@ -1370,14 +1163,56 @@ func (s *CreateMetricRequest) SetEventName(val string) {
 	s.EventName = val
 }
 
+// SetPropertyID sets the value of PropertyID.
+func (s *CreateMetricRequest) SetPropertyID(val uuid.UUID) {
+	s.PropertyID = val
+}
+
+// SetValueField sets the value of ValueField.
+func (s *CreateMetricRequest) SetValueField(val OptString) {
+	s.ValueField = val
+}
+
 // SetDirection sets the value of Direction.
 func (s *CreateMetricRequest) SetDirection(val MetricDirection) {
 	s.Direction = val
 }
 
-// SetOwnerTeam sets the value of OwnerTeam.
-func (s *CreateMetricRequest) SetOwnerTeam(val OptString) {
-	s.OwnerTeam = val
+// Ref: #/components/schemas/CreateUserRequest
+type CreateUserRequest struct {
+	Username string   `json:"username"`
+	Password string   `json:"password"`
+	Role     UserRole `json:"role"`
+}
+
+// GetUsername returns the value of Username.
+func (s *CreateUserRequest) GetUsername() string {
+	return s.Username
+}
+
+// GetPassword returns the value of Password.
+func (s *CreateUserRequest) GetPassword() string {
+	return s.Password
+}
+
+// GetRole returns the value of Role.
+func (s *CreateUserRequest) GetRole() UserRole {
+	return s.Role
+}
+
+// SetUsername sets the value of Username.
+func (s *CreateUserRequest) SetUsername(val string) {
+	s.Username = val
+}
+
+// SetPassword sets the value of Password.
+func (s *CreateUserRequest) SetPassword(val string) {
+	s.Password = val
+}
+
+// SetRole sets the value of Role.
+func (s *CreateUserRequest) SetRole(val UserRole) {
+	s.Role = val
 }
 
 // Ref: #/components/schemas/DecideRequest
@@ -1385,7 +1220,6 @@ type DecideRequest struct {
 	FeatureKey        string                            `json:"feature_key"`
 	SubjectID         string                            `json:"subject_id"`
 	SubjectAttributes OptDecideRequestSubjectAttributes `json:"subject_attributes"`
-	FallbackValue     OptDecideRequestFallbackValue     `json:"fallback_value"`
 }
 
 // GetFeatureKey returns the value of FeatureKey.
@@ -1403,11 +1237,6 @@ func (s *DecideRequest) GetSubjectAttributes() OptDecideRequestSubjectAttributes
 	return s.SubjectAttributes
 }
 
-// GetFallbackValue returns the value of FallbackValue.
-func (s *DecideRequest) GetFallbackValue() OptDecideRequestFallbackValue {
-	return s.FallbackValue
-}
-
 // SetFeatureKey sets the value of FeatureKey.
 func (s *DecideRequest) SetFeatureKey(val string) {
 	s.FeatureKey = val
@@ -1423,135 +1252,6 @@ func (s *DecideRequest) SetSubjectAttributes(val OptDecideRequestSubjectAttribut
 	s.SubjectAttributes = val
 }
 
-// SetFallbackValue sets the value of FallbackValue.
-func (s *DecideRequest) SetFallbackValue(val OptDecideRequestFallbackValue) {
-	s.FallbackValue = val
-}
-
-// DecideRequestFallbackValue represents sum type.
-type DecideRequestFallbackValue struct {
-	Type                        DecideRequestFallbackValueType // switch on this field
-	String                      string
-	Float64                     float64
-	Bool                        bool
-	DecideRequestFallbackValue3 DecideRequestFallbackValue3
-}
-
-// DecideRequestFallbackValueType is oneOf type of DecideRequestFallbackValue.
-type DecideRequestFallbackValueType string
-
-// Possible values for DecideRequestFallbackValueType.
-const (
-	StringDecideRequestFallbackValue                      DecideRequestFallbackValueType = "string"
-	Float64DecideRequestFallbackValue                     DecideRequestFallbackValueType = "float64"
-	BoolDecideRequestFallbackValue                        DecideRequestFallbackValueType = "bool"
-	DecideRequestFallbackValue3DecideRequestFallbackValue DecideRequestFallbackValueType = "DecideRequestFallbackValue3"
-)
-
-// IsString reports whether DecideRequestFallbackValue is string.
-func (s DecideRequestFallbackValue) IsString() bool {
-	return s.Type == StringDecideRequestFallbackValue
-}
-
-// IsFloat64 reports whether DecideRequestFallbackValue is float64.
-func (s DecideRequestFallbackValue) IsFloat64() bool {
-	return s.Type == Float64DecideRequestFallbackValue
-}
-
-// IsBool reports whether DecideRequestFallbackValue is bool.
-func (s DecideRequestFallbackValue) IsBool() bool { return s.Type == BoolDecideRequestFallbackValue }
-
-// IsDecideRequestFallbackValue3 reports whether DecideRequestFallbackValue is DecideRequestFallbackValue3.
-func (s DecideRequestFallbackValue) IsDecideRequestFallbackValue3() bool {
-	return s.Type == DecideRequestFallbackValue3DecideRequestFallbackValue
-}
-
-// SetString sets DecideRequestFallbackValue to string.
-func (s *DecideRequestFallbackValue) SetString(v string) {
-	s.Type = StringDecideRequestFallbackValue
-	s.String = v
-}
-
-// GetString returns string and true boolean if DecideRequestFallbackValue is string.
-func (s DecideRequestFallbackValue) GetString() (v string, ok bool) {
-	if !s.IsString() {
-		return v, false
-	}
-	return s.String, true
-}
-
-// NewStringDecideRequestFallbackValue returns new DecideRequestFallbackValue from string.
-func NewStringDecideRequestFallbackValue(v string) DecideRequestFallbackValue {
-	var s DecideRequestFallbackValue
-	s.SetString(v)
-	return s
-}
-
-// SetFloat64 sets DecideRequestFallbackValue to float64.
-func (s *DecideRequestFallbackValue) SetFloat64(v float64) {
-	s.Type = Float64DecideRequestFallbackValue
-	s.Float64 = v
-}
-
-// GetFloat64 returns float64 and true boolean if DecideRequestFallbackValue is float64.
-func (s DecideRequestFallbackValue) GetFloat64() (v float64, ok bool) {
-	if !s.IsFloat64() {
-		return v, false
-	}
-	return s.Float64, true
-}
-
-// NewFloat64DecideRequestFallbackValue returns new DecideRequestFallbackValue from float64.
-func NewFloat64DecideRequestFallbackValue(v float64) DecideRequestFallbackValue {
-	var s DecideRequestFallbackValue
-	s.SetFloat64(v)
-	return s
-}
-
-// SetBool sets DecideRequestFallbackValue to bool.
-func (s *DecideRequestFallbackValue) SetBool(v bool) {
-	s.Type = BoolDecideRequestFallbackValue
-	s.Bool = v
-}
-
-// GetBool returns bool and true boolean if DecideRequestFallbackValue is bool.
-func (s DecideRequestFallbackValue) GetBool() (v bool, ok bool) {
-	if !s.IsBool() {
-		return v, false
-	}
-	return s.Bool, true
-}
-
-// NewBoolDecideRequestFallbackValue returns new DecideRequestFallbackValue from bool.
-func NewBoolDecideRequestFallbackValue(v bool) DecideRequestFallbackValue {
-	var s DecideRequestFallbackValue
-	s.SetBool(v)
-	return s
-}
-
-// SetDecideRequestFallbackValue3 sets DecideRequestFallbackValue to DecideRequestFallbackValue3.
-func (s *DecideRequestFallbackValue) SetDecideRequestFallbackValue3(v DecideRequestFallbackValue3) {
-	s.Type = DecideRequestFallbackValue3DecideRequestFallbackValue
-	s.DecideRequestFallbackValue3 = v
-}
-
-// GetDecideRequestFallbackValue3 returns DecideRequestFallbackValue3 and true boolean if DecideRequestFallbackValue is DecideRequestFallbackValue3.
-func (s DecideRequestFallbackValue) GetDecideRequestFallbackValue3() (v DecideRequestFallbackValue3, ok bool) {
-	if !s.IsDecideRequestFallbackValue3() {
-		return v, false
-	}
-	return s.DecideRequestFallbackValue3, true
-}
-
-// NewDecideRequestFallbackValue3DecideRequestFallbackValue returns new DecideRequestFallbackValue from DecideRequestFallbackValue3.
-func NewDecideRequestFallbackValue3DecideRequestFallbackValue(v DecideRequestFallbackValue3) DecideRequestFallbackValue {
-	var s DecideRequestFallbackValue
-	s.SetDecideRequestFallbackValue3(v)
-	return s
-}
-
-type DecideRequestFallbackValue3 struct{}
-
 type DecideRequestSubjectAttributes map[string]jx.Raw
 
 func (s *DecideRequestSubjectAttributes) init() DecideRequestSubjectAttributes {
@@ -1565,29 +1265,29 @@ func (s *DecideRequestSubjectAttributes) init() DecideRequestSubjectAttributes {
 
 // Ref: #/components/schemas/DecisionResponse
 type DecisionResponse struct {
-	DecisionID     OptString                          `json:"decision_id"`
-	FeatureKey     OptString                          `json:"feature_key"`
-	Value          OptDecisionResponseValue           `json:"value"`
+	DecisionID     string                             `json:"decision_id"`
+	FeatureKey     string                             `json:"feature_key"`
+	Value          DecisionResponseValue              `json:"value"`
 	VariantID      OptNilString                       `json:"variant_id"`
 	ExperimentID   OptNilString                       `json:"experiment_id"`
 	ExperimentName OptNilString                       `json:"experiment_name"`
-	InExperiment   OptBool                            `json:"in_experiment"`
-	Reason         OptDecisionResponseReason          `json:"reason"`
+	InExperiment   bool                               `json:"in_experiment"`
+	Reason         DecisionResponseReason             `json:"reason"`
 	ConflictInfo   OptNilDecisionResponseConflictInfo `json:"conflict_info"`
 }
 
 // GetDecisionID returns the value of DecisionID.
-func (s *DecisionResponse) GetDecisionID() OptString {
+func (s *DecisionResponse) GetDecisionID() string {
 	return s.DecisionID
 }
 
 // GetFeatureKey returns the value of FeatureKey.
-func (s *DecisionResponse) GetFeatureKey() OptString {
+func (s *DecisionResponse) GetFeatureKey() string {
 	return s.FeatureKey
 }
 
 // GetValue returns the value of Value.
-func (s *DecisionResponse) GetValue() OptDecisionResponseValue {
+func (s *DecisionResponse) GetValue() DecisionResponseValue {
 	return s.Value
 }
 
@@ -1607,12 +1307,12 @@ func (s *DecisionResponse) GetExperimentName() OptNilString {
 }
 
 // GetInExperiment returns the value of InExperiment.
-func (s *DecisionResponse) GetInExperiment() OptBool {
+func (s *DecisionResponse) GetInExperiment() bool {
 	return s.InExperiment
 }
 
 // GetReason returns the value of Reason.
-func (s *DecisionResponse) GetReason() OptDecisionResponseReason {
+func (s *DecisionResponse) GetReason() DecisionResponseReason {
 	return s.Reason
 }
 
@@ -1622,17 +1322,17 @@ func (s *DecisionResponse) GetConflictInfo() OptNilDecisionResponseConflictInfo 
 }
 
 // SetDecisionID sets the value of DecisionID.
-func (s *DecisionResponse) SetDecisionID(val OptString) {
+func (s *DecisionResponse) SetDecisionID(val string) {
 	s.DecisionID = val
 }
 
 // SetFeatureKey sets the value of FeatureKey.
-func (s *DecisionResponse) SetFeatureKey(val OptString) {
+func (s *DecisionResponse) SetFeatureKey(val string) {
 	s.FeatureKey = val
 }
 
 // SetValue sets the value of Value.
-func (s *DecisionResponse) SetValue(val OptDecisionResponseValue) {
+func (s *DecisionResponse) SetValue(val DecisionResponseValue) {
 	s.Value = val
 }
 
@@ -1652,12 +1352,12 @@ func (s *DecisionResponse) SetExperimentName(val OptNilString) {
 }
 
 // SetInExperiment sets the value of InExperiment.
-func (s *DecisionResponse) SetInExperiment(val OptBool) {
+func (s *DecisionResponse) SetInExperiment(val bool) {
 	s.InExperiment = val
 }
 
 // SetReason sets the value of Reason.
-func (s *DecisionResponse) SetReason(val OptDecisionResponseReason) {
+func (s *DecisionResponse) SetReason(val DecisionResponseReason) {
 	s.Reason = val
 }
 
@@ -1838,7 +1538,7 @@ func (s *DecisionResponseValue) SetBool(v bool) {
 }
 
 // GetBool returns bool and true boolean if DecisionResponseValue is bool.
-func (s DecisionResponseValue) GetBool() (v bool, ok bool) {
+func (s DecisionResponseValue) GetBool() (v, ok bool) {
 	if !s.IsBool() {
 		return v, false
 	}
@@ -1875,16 +1575,22 @@ func NewDecisionResponseValue3DecisionResponseValue(v DecisionResponseValue3) De
 
 type DecisionResponseValue3 struct{}
 
+// DeleteUserNoContent is response for DeleteUser operation.
+type DeleteUserNoContent struct{}
+
+func (*DeleteUserNoContent) deleteUserRes() {}
+
 // Ref: #/components/schemas/Event
 type Event struct {
-	EventType      EventEventType   `json:"event_type"`
-	EventName      OptString        `json:"event_name"`
-	SubjectID      string           `json:"subject_id"`
-	DecisionID     OptString        `json:"decision_id"`
-	Timestamp      time.Time        `json:"timestamp"`
-	Properties     *EventProperties `json:"properties"`
-	Value          OptFloat64       `json:"value"`
-	IdempotencyKey OptString        `json:"idempotency_key"`
+	EventType      EventEventType     `json:"event_type"`
+	EventName      string             `json:"event_name"`
+	SubjectID      string             `json:"subject_id"`
+	DecisionID     string             `json:"decision_id"`
+	ExperimentID   string             `json:"experiment_id"`
+	VariantID      string             `json:"variant_id"`
+	Timestamp      time.Time          `json:"timestamp"`
+	Properties     OptEventProperties `json:"properties"`
+	IdempotencyKey string             `json:"idempotency_key"`
 }
 
 // GetEventType returns the value of EventType.
@@ -1893,7 +1599,7 @@ func (s *Event) GetEventType() EventEventType {
 }
 
 // GetEventName returns the value of EventName.
-func (s *Event) GetEventName() OptString {
+func (s *Event) GetEventName() string {
 	return s.EventName
 }
 
@@ -1903,8 +1609,18 @@ func (s *Event) GetSubjectID() string {
 }
 
 // GetDecisionID returns the value of DecisionID.
-func (s *Event) GetDecisionID() OptString {
+func (s *Event) GetDecisionID() string {
 	return s.DecisionID
+}
+
+// GetExperimentID returns the value of ExperimentID.
+func (s *Event) GetExperimentID() string {
+	return s.ExperimentID
+}
+
+// GetVariantID returns the value of VariantID.
+func (s *Event) GetVariantID() string {
+	return s.VariantID
 }
 
 // GetTimestamp returns the value of Timestamp.
@@ -1913,17 +1629,12 @@ func (s *Event) GetTimestamp() time.Time {
 }
 
 // GetProperties returns the value of Properties.
-func (s *Event) GetProperties() *EventProperties {
+func (s *Event) GetProperties() OptEventProperties {
 	return s.Properties
 }
 
-// GetValue returns the value of Value.
-func (s *Event) GetValue() OptFloat64 {
-	return s.Value
-}
-
 // GetIdempotencyKey returns the value of IdempotencyKey.
-func (s *Event) GetIdempotencyKey() OptString {
+func (s *Event) GetIdempotencyKey() string {
 	return s.IdempotencyKey
 }
 
@@ -1933,7 +1644,7 @@ func (s *Event) SetEventType(val EventEventType) {
 }
 
 // SetEventName sets the value of EventName.
-func (s *Event) SetEventName(val OptString) {
+func (s *Event) SetEventName(val string) {
 	s.EventName = val
 }
 
@@ -1943,8 +1654,18 @@ func (s *Event) SetSubjectID(val string) {
 }
 
 // SetDecisionID sets the value of DecisionID.
-func (s *Event) SetDecisionID(val OptString) {
+func (s *Event) SetDecisionID(val string) {
 	s.DecisionID = val
+}
+
+// SetExperimentID sets the value of ExperimentID.
+func (s *Event) SetExperimentID(val string) {
+	s.ExperimentID = val
+}
+
+// SetVariantID sets the value of VariantID.
+func (s *Event) SetVariantID(val string) {
+	s.VariantID = val
 }
 
 // SetTimestamp sets the value of Timestamp.
@@ -1953,43 +1674,38 @@ func (s *Event) SetTimestamp(val time.Time) {
 }
 
 // SetProperties sets the value of Properties.
-func (s *Event) SetProperties(val *EventProperties) {
+func (s *Event) SetProperties(val OptEventProperties) {
 	s.Properties = val
 }
 
-// SetValue sets the value of Value.
-func (s *Event) SetValue(val OptFloat64) {
-	s.Value = val
-}
-
 // SetIdempotencyKey sets the value of IdempotencyKey.
-func (s *Event) SetIdempotencyKey(val OptString) {
+func (s *Event) SetIdempotencyKey(val string) {
 	s.IdempotencyKey = val
 }
 
 // Ref: #/components/schemas/EventAccepted
 type EventAccepted struct {
-	EventID OptString              `json:"event_id"`
-	Status  OptEventAcceptedStatus `json:"status"`
+	EventID string              `json:"event_id"`
+	Status  EventAcceptedStatus `json:"status"`
 }
 
 // GetEventID returns the value of EventID.
-func (s *EventAccepted) GetEventID() OptString {
+func (s *EventAccepted) GetEventID() string {
 	return s.EventID
 }
 
 // GetStatus returns the value of Status.
-func (s *EventAccepted) GetStatus() OptEventAcceptedStatus {
+func (s *EventAccepted) GetStatus() EventAcceptedStatus {
 	return s.Status
 }
 
 // SetEventID sets the value of EventID.
-func (s *EventAccepted) SetEventID(val OptString) {
+func (s *EventAccepted) SetEventID(val string) {
 	s.EventID = val
 }
 
 // SetStatus sets the value of Status.
-func (s *EventAccepted) SetStatus(val OptEventAcceptedStatus) {
+func (s *EventAccepted) SetStatus(val EventAcceptedStatus) {
 	s.Status = val
 }
 
@@ -2027,6 +1743,114 @@ func (s *EventAcceptedStatus) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/EventCategory
+type EventCategory string
+
+const (
+	EventCategoryExposure   EventCategory = "exposure"
+	EventCategoryConversion EventCategory = "conversion"
+	EventCategoryDiagnostic EventCategory = "diagnostic"
+)
+
+// AllValues returns all EventCategory values.
+func (EventCategory) AllValues() []EventCategory {
+	return []EventCategory{
+		EventCategoryExposure,
+		EventCategoryConversion,
+		EventCategoryDiagnostic,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case EventCategoryExposure:
+		return []byte(s), nil
+	case EventCategoryConversion:
+		return []byte(s), nil
+	case EventCategoryDiagnostic:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EventCategory) UnmarshalText(data []byte) error {
+	switch EventCategory(data) {
+	case EventCategoryExposure:
+		*s = EventCategoryExposure
+		return nil
+	case EventCategoryConversion:
+		*s = EventCategoryConversion
+		return nil
+	case EventCategoryDiagnostic:
+		*s = EventCategoryDiagnostic
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/EventCreate
+type EventCreate struct {
+	Name             string          `json:"name"`
+	Description      OptString       `json:"description"`
+	Category         EventCategory   `json:"category"`
+	RequiresExposure OptBool         `json:"requires_exposure"`
+	Properties       []EventProperty `json:"properties"`
+}
+
+// GetName returns the value of Name.
+func (s *EventCreate) GetName() string {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *EventCreate) GetDescription() OptString {
+	return s.Description
+}
+
+// GetCategory returns the value of Category.
+func (s *EventCreate) GetCategory() EventCategory {
+	return s.Category
+}
+
+// GetRequiresExposure returns the value of RequiresExposure.
+func (s *EventCreate) GetRequiresExposure() OptBool {
+	return s.RequiresExposure
+}
+
+// GetProperties returns the value of Properties.
+func (s *EventCreate) GetProperties() []EventProperty {
+	return s.Properties
+}
+
+// SetName sets the value of Name.
+func (s *EventCreate) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *EventCreate) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// SetCategory sets the value of Category.
+func (s *EventCreate) SetCategory(val EventCategory) {
+	s.Category = val
+}
+
+// SetRequiresExposure sets the value of RequiresExposure.
+func (s *EventCreate) SetRequiresExposure(val OptBool) {
+	s.RequiresExposure = val
+}
+
+// SetProperties sets the value of Properties.
+func (s *EventCreate) SetProperties(val []EventProperty) {
+	s.Properties = val
 }
 
 type EventEventType string
@@ -2077,34 +1901,383 @@ func (s *EventEventType) UnmarshalText(data []byte) error {
 	}
 }
 
-type EventProperties struct{}
+// EventLibraryIDDeleteNoContent is response for EventLibraryIDDelete operation.
+type EventLibraryIDDeleteNoContent struct{}
+
+func (*EventLibraryIDDeleteNoContent) eventLibraryIDDeleteRes() {}
+
+// Ref: #/components/schemas/EventLibraryItem
+type EventLibraryItem struct {
+	ID               uuid.UUID       `json:"id"`
+	Name             string          `json:"name"`
+	Description      OptString       `json:"description"`
+	Category         EventCategory   `json:"category"`
+	RequiresExposure bool            `json:"requires_exposure"`
+	Status           EventStatus     `json:"status"`
+	CreatedAt        time.Time       `json:"created_at"`
+	UpdatedAt        time.Time       `json:"updated_at"`
+	Properties       []EventProperty `json:"properties"`
+}
+
+// GetID returns the value of ID.
+func (s *EventLibraryItem) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *EventLibraryItem) GetName() string {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *EventLibraryItem) GetDescription() OptString {
+	return s.Description
+}
+
+// GetCategory returns the value of Category.
+func (s *EventLibraryItem) GetCategory() EventCategory {
+	return s.Category
+}
+
+// GetRequiresExposure returns the value of RequiresExposure.
+func (s *EventLibraryItem) GetRequiresExposure() bool {
+	return s.RequiresExposure
+}
+
+// GetStatus returns the value of Status.
+func (s *EventLibraryItem) GetStatus() EventStatus {
+	return s.Status
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *EventLibraryItem) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *EventLibraryItem) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// GetProperties returns the value of Properties.
+func (s *EventLibraryItem) GetProperties() []EventProperty {
+	return s.Properties
+}
+
+// SetID sets the value of ID.
+func (s *EventLibraryItem) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *EventLibraryItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *EventLibraryItem) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// SetCategory sets the value of Category.
+func (s *EventLibraryItem) SetCategory(val EventCategory) {
+	s.Category = val
+}
+
+// SetRequiresExposure sets the value of RequiresExposure.
+func (s *EventLibraryItem) SetRequiresExposure(val bool) {
+	s.RequiresExposure = val
+}
+
+// SetStatus sets the value of Status.
+func (s *EventLibraryItem) SetStatus(val EventStatus) {
+	s.Status = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *EventLibraryItem) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *EventLibraryItem) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// SetProperties sets the value of Properties.
+func (s *EventLibraryItem) SetProperties(val []EventProperty) {
+	s.Properties = val
+}
+
+func (*EventLibraryItem) eventLibraryIDGetRes() {}
+func (*EventLibraryItem) eventLibraryPostRes()  {}
+
+// Ref: #/components/schemas/EventListResponse
+type EventListResponse struct {
+	Items []EventLibraryItem `json:"items"`
+	// All items with filter.
+	Total int `json:"total"`
+	// Number of page.
+	Page int `json:"page"`
+	// Page size.
+	Size int `json:"size"`
+}
+
+// GetItems returns the value of Items.
+func (s *EventListResponse) GetItems() []EventLibraryItem {
+	return s.Items
+}
+
+// GetTotal returns the value of Total.
+func (s *EventListResponse) GetTotal() int {
+	return s.Total
+}
+
+// GetPage returns the value of Page.
+func (s *EventListResponse) GetPage() int {
+	return s.Page
+}
+
+// GetSize returns the value of Size.
+func (s *EventListResponse) GetSize() int {
+	return s.Size
+}
+
+// SetItems sets the value of Items.
+func (s *EventListResponse) SetItems(val []EventLibraryItem) {
+	s.Items = val
+}
+
+// SetTotal sets the value of Total.
+func (s *EventListResponse) SetTotal(val int) {
+	s.Total = val
+}
+
+// SetPage sets the value of Page.
+func (s *EventListResponse) SetPage(val int) {
+	s.Page = val
+}
+
+// SetSize sets the value of Size.
+func (s *EventListResponse) SetSize(val int) {
+	s.Size = val
+}
+
+func (*EventListResponse) eventLibraryGetRes() {}
+
+type EventProperties map[string]EventPropertiesItem
+
+func (s *EventProperties) init() EventProperties {
+	m := *s
+	if m == nil {
+		m = map[string]EventPropertiesItem{}
+		*s = m
+	}
+	return m
+}
+
+// EventPropertiesItem represents sum type.
+type EventPropertiesItem struct {
+	Type    EventPropertiesItemType // switch on this field
+	String  string
+	Float64 float64
+	Bool    bool
+}
+
+// EventPropertiesItemType is oneOf type of EventPropertiesItem.
+type EventPropertiesItemType string
+
+// Possible values for EventPropertiesItemType.
+const (
+	StringEventPropertiesItem  EventPropertiesItemType = "string"
+	Float64EventPropertiesItem EventPropertiesItemType = "float64"
+	BoolEventPropertiesItem    EventPropertiesItemType = "bool"
+)
+
+// IsString reports whether EventPropertiesItem is string.
+func (s EventPropertiesItem) IsString() bool { return s.Type == StringEventPropertiesItem }
+
+// IsFloat64 reports whether EventPropertiesItem is float64.
+func (s EventPropertiesItem) IsFloat64() bool { return s.Type == Float64EventPropertiesItem }
+
+// IsBool reports whether EventPropertiesItem is bool.
+func (s EventPropertiesItem) IsBool() bool { return s.Type == BoolEventPropertiesItem }
+
+// SetString sets EventPropertiesItem to string.
+func (s *EventPropertiesItem) SetString(v string) {
+	s.Type = StringEventPropertiesItem
+	s.String = v
+}
+
+// GetString returns string and true boolean if EventPropertiesItem is string.
+func (s EventPropertiesItem) GetString() (v string, ok bool) {
+	if !s.IsString() {
+		return v, false
+	}
+	return s.String, true
+}
+
+// NewStringEventPropertiesItem returns new EventPropertiesItem from string.
+func NewStringEventPropertiesItem(v string) EventPropertiesItem {
+	var s EventPropertiesItem
+	s.SetString(v)
+	return s
+}
+
+// SetFloat64 sets EventPropertiesItem to float64.
+func (s *EventPropertiesItem) SetFloat64(v float64) {
+	s.Type = Float64EventPropertiesItem
+	s.Float64 = v
+}
+
+// GetFloat64 returns float64 and true boolean if EventPropertiesItem is float64.
+func (s EventPropertiesItem) GetFloat64() (v float64, ok bool) {
+	if !s.IsFloat64() {
+		return v, false
+	}
+	return s.Float64, true
+}
+
+// NewFloat64EventPropertiesItem returns new EventPropertiesItem from float64.
+func NewFloat64EventPropertiesItem(v float64) EventPropertiesItem {
+	var s EventPropertiesItem
+	s.SetFloat64(v)
+	return s
+}
+
+// SetBool sets EventPropertiesItem to bool.
+func (s *EventPropertiesItem) SetBool(v bool) {
+	s.Type = BoolEventPropertiesItem
+	s.Bool = v
+}
+
+// GetBool returns bool and true boolean if EventPropertiesItem is bool.
+func (s EventPropertiesItem) GetBool() (v, ok bool) {
+	if !s.IsBool() {
+		return v, false
+	}
+	return s.Bool, true
+}
+
+// NewBoolEventPropertiesItem returns new EventPropertiesItem from bool.
+func NewBoolEventPropertiesItem(v bool) EventPropertiesItem {
+	var s EventPropertiesItem
+	s.SetBool(v)
+	return s
+}
+
+// Ref: #/components/schemas/EventProperty
+type EventProperty struct {
+	ID   OptUUID           `json:"id"`
+	Name string            `json:"name"`
+	Type EventPropertyType `json:"type"`
+}
+
+// GetID returns the value of ID.
+func (s *EventProperty) GetID() OptUUID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *EventProperty) GetName() string {
+	return s.Name
+}
+
+// GetType returns the value of Type.
+func (s *EventProperty) GetType() EventPropertyType {
+	return s.Type
+}
+
+// SetID sets the value of ID.
+func (s *EventProperty) SetID(val OptUUID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *EventProperty) SetName(val string) {
+	s.Name = val
+}
+
+// SetType sets the value of Type.
+func (s *EventProperty) SetType(val EventPropertyType) {
+	s.Type = val
+}
+
+// Ref: #/components/schemas/EventPropertyType
+type EventPropertyType string
+
+const (
+	EventPropertyTypeNumber  EventPropertyType = "number"
+	EventPropertyTypeBoolean EventPropertyType = "boolean"
+	EventPropertyTypeString  EventPropertyType = "string"
+)
+
+// AllValues returns all EventPropertyType values.
+func (EventPropertyType) AllValues() []EventPropertyType {
+	return []EventPropertyType{
+		EventPropertyTypeNumber,
+		EventPropertyTypeBoolean,
+		EventPropertyTypeString,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EventPropertyType) MarshalText() ([]byte, error) {
+	switch s {
+	case EventPropertyTypeNumber:
+		return []byte(s), nil
+	case EventPropertyTypeBoolean:
+		return []byte(s), nil
+	case EventPropertyTypeString:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EventPropertyType) UnmarshalText(data []byte) error {
+	switch EventPropertyType(data) {
+	case EventPropertyTypeNumber:
+		*s = EventPropertyTypeNumber
+		return nil
+	case EventPropertyTypeBoolean:
+		*s = EventPropertyTypeBoolean
+		return nil
+	case EventPropertyTypeString:
+		*s = EventPropertyTypeString
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/EventStats
 type EventStats struct {
-	PeriodHours     OptInt              `json:"period_hours"`
-	EventsReceived  OptInt              `json:"events_received"`
-	EventsProcessed OptInt              `json:"events_processed"`
-	EventsRejected  OptInt              `json:"events_rejected"`
+	PeriodHours     int                 `json:"period_hours"`
+	EventsReceived  int                 `json:"events_received"`
+	EventsProcessed int                 `json:"events_processed"`
+	EventsRejected  int                 `json:"events_rejected"`
 	ByType          OptEventStatsByType `json:"by_type"`
 }
 
 // GetPeriodHours returns the value of PeriodHours.
-func (s *EventStats) GetPeriodHours() OptInt {
+func (s *EventStats) GetPeriodHours() int {
 	return s.PeriodHours
 }
 
 // GetEventsReceived returns the value of EventsReceived.
-func (s *EventStats) GetEventsReceived() OptInt {
+func (s *EventStats) GetEventsReceived() int {
 	return s.EventsReceived
 }
 
 // GetEventsProcessed returns the value of EventsProcessed.
-func (s *EventStats) GetEventsProcessed() OptInt {
+func (s *EventStats) GetEventsProcessed() int {
 	return s.EventsProcessed
 }
 
 // GetEventsRejected returns the value of EventsRejected.
-func (s *EventStats) GetEventsRejected() OptInt {
+func (s *EventStats) GetEventsRejected() int {
 	return s.EventsRejected
 }
 
@@ -2114,22 +2287,22 @@ func (s *EventStats) GetByType() OptEventStatsByType {
 }
 
 // SetPeriodHours sets the value of PeriodHours.
-func (s *EventStats) SetPeriodHours(val OptInt) {
+func (s *EventStats) SetPeriodHours(val int) {
 	s.PeriodHours = val
 }
 
 // SetEventsReceived sets the value of EventsReceived.
-func (s *EventStats) SetEventsReceived(val OptInt) {
+func (s *EventStats) SetEventsReceived(val int) {
 	s.EventsReceived = val
 }
 
 // SetEventsProcessed sets the value of EventsProcessed.
-func (s *EventStats) SetEventsProcessed(val OptInt) {
+func (s *EventStats) SetEventsProcessed(val int) {
 	s.EventsProcessed = val
 }
 
 // SetEventsRejected sets the value of EventsRejected.
-func (s *EventStats) SetEventsRejected(val OptInt) {
+func (s *EventStats) SetEventsRejected(val int) {
 	s.EventsRejected = val
 }
 
@@ -2137,6 +2310,8 @@ func (s *EventStats) SetEventsRejected(val OptInt) {
 func (s *EventStats) SetByType(val OptEventStatsByType) {
 	s.ByType = val
 }
+
+func (*EventStats) getEventStatsRes() {}
 
 type EventStatsByType map[string]int
 
@@ -2149,40 +2324,162 @@ func (s *EventStatsByType) init() EventStatsByType {
 	return m
 }
 
+// Ref: #/components/schemas/EventStatus
+type EventStatus string
+
+const (
+	EventStatusActive   EventStatus = "active"
+	EventStatusArchived EventStatus = "archived"
+)
+
+// AllValues returns all EventStatus values.
+func (EventStatus) AllValues() []EventStatus {
+	return []EventStatus{
+		EventStatusActive,
+		EventStatusArchived,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s EventStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case EventStatusActive:
+		return []byte(s), nil
+	case EventStatusArchived:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *EventStatus) UnmarshalText(data []byte) error {
+	switch EventStatus(data) {
+	case EventStatusActive:
+		*s = EventStatusActive
+		return nil
+	case EventStatusArchived:
+		*s = EventStatusArchived
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/Experiment
 type Experiment struct {
-	ID                   OptString            `json:"id"`
-	Name                 OptString            `json:"name"`
-	Status               OptExperimentStatus  `json:"status"`
-	FeatureKey           OptString            `json:"feature_key"`
-	Variants             []Variant            `json:"variants"`
-	AllocationPercentage OptInt               `json:"allocation_percentage"`
-	TargetingExpression  OptString            `json:"targeting_expression"`
-	GuardrailExpression  OptString            `json:"guardrail_expression"`
-	Metrics              OptExperimentMetrics `json:"metrics"`
-	ConflictDomain       OptString            `json:"conflict_domain"`
-	CreatedAt            OptDateTime          `json:"created_at"`
-	CreatedBy            OptString            `json:"created_by"`
+	ID                   uuid.UUID                 `json:"id"`
+	Version              int                       `json:"version"`
+	Name                 string                    `json:"name"`
+	Description          OptNilString              `json:"description"`
+	FeatureKey           string                    `json:"feature_key"`
+	Hypothesis           OptNilString              `json:"hypothesis"`
+	Status               ExperimentStatus          `json:"status"`
+	AllocationPercentage int                       `json:"allocation_percentage"`
+	TargetingExpression  OptNilString              `json:"targeting_expression"`
+	ConflictDomain       OptNilString              `json:"conflict_domain"`
+	DurationDays         OptNilInt                 `json:"duration_days"`
+	EndDate              OptNilDateTime            `json:"end_date"`
+	Outcome              OptExperimentOutcome      `json:"outcome"`
+	WinningVariantID     OptNilString              `json:"winning_variant_id"`
+	Reasoning            OptNilString              `json:"reasoning"`
+	CreatedAt            time.Time                 `json:"created_at"`
+	CreatedBy            uuid.UUID                 `json:"created_by"`
+	UpdatedAt            OptDateTime               `json:"updated_at"`
+	Variants             []Variant                 `json:"variants"`
+	Metrics              []ExperimentMetric        `json:"metrics"`
+	Guardrails           []ExperimentGuardrail     `json:"guardrails"`
+	StatusHistory        []ExperimentStatusHistory `json:"status_history"`
 }
 
 // GetID returns the value of ID.
-func (s *Experiment) GetID() OptString {
+func (s *Experiment) GetID() uuid.UUID {
 	return s.ID
 }
 
+// GetVersion returns the value of Version.
+func (s *Experiment) GetVersion() int {
+	return s.Version
+}
+
 // GetName returns the value of Name.
-func (s *Experiment) GetName() OptString {
+func (s *Experiment) GetName() string {
 	return s.Name
 }
 
-// GetStatus returns the value of Status.
-func (s *Experiment) GetStatus() OptExperimentStatus {
-	return s.Status
+// GetDescription returns the value of Description.
+func (s *Experiment) GetDescription() OptNilString {
+	return s.Description
 }
 
 // GetFeatureKey returns the value of FeatureKey.
-func (s *Experiment) GetFeatureKey() OptString {
+func (s *Experiment) GetFeatureKey() string {
 	return s.FeatureKey
+}
+
+// GetHypothesis returns the value of Hypothesis.
+func (s *Experiment) GetHypothesis() OptNilString {
+	return s.Hypothesis
+}
+
+// GetStatus returns the value of Status.
+func (s *Experiment) GetStatus() ExperimentStatus {
+	return s.Status
+}
+
+// GetAllocationPercentage returns the value of AllocationPercentage.
+func (s *Experiment) GetAllocationPercentage() int {
+	return s.AllocationPercentage
+}
+
+// GetTargetingExpression returns the value of TargetingExpression.
+func (s *Experiment) GetTargetingExpression() OptNilString {
+	return s.TargetingExpression
+}
+
+// GetConflictDomain returns the value of ConflictDomain.
+func (s *Experiment) GetConflictDomain() OptNilString {
+	return s.ConflictDomain
+}
+
+// GetDurationDays returns the value of DurationDays.
+func (s *Experiment) GetDurationDays() OptNilInt {
+	return s.DurationDays
+}
+
+// GetEndDate returns the value of EndDate.
+func (s *Experiment) GetEndDate() OptNilDateTime {
+	return s.EndDate
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *Experiment) GetOutcome() OptExperimentOutcome {
+	return s.Outcome
+}
+
+// GetWinningVariantID returns the value of WinningVariantID.
+func (s *Experiment) GetWinningVariantID() OptNilString {
+	return s.WinningVariantID
+}
+
+// GetReasoning returns the value of Reasoning.
+func (s *Experiment) GetReasoning() OptNilString {
+	return s.Reasoning
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *Experiment) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetCreatedBy returns the value of CreatedBy.
+func (s *Experiment) GetCreatedBy() uuid.UUID {
+	return s.CreatedBy
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *Experiment) GetUpdatedAt() OptDateTime {
+	return s.UpdatedAt
 }
 
 // GetVariants returns the value of Variants.
@@ -2190,59 +2487,109 @@ func (s *Experiment) GetVariants() []Variant {
 	return s.Variants
 }
 
-// GetAllocationPercentage returns the value of AllocationPercentage.
-func (s *Experiment) GetAllocationPercentage() OptInt {
-	return s.AllocationPercentage
-}
-
-// GetTargetingExpression returns the value of TargetingExpression.
-func (s *Experiment) GetTargetingExpression() OptString {
-	return s.TargetingExpression
-}
-
-// GetGuardrailExpression returns the value of GuardrailExpression.
-func (s *Experiment) GetGuardrailExpression() OptString {
-	return s.GuardrailExpression
-}
-
 // GetMetrics returns the value of Metrics.
-func (s *Experiment) GetMetrics() OptExperimentMetrics {
+func (s *Experiment) GetMetrics() []ExperimentMetric {
 	return s.Metrics
 }
 
-// GetConflictDomain returns the value of ConflictDomain.
-func (s *Experiment) GetConflictDomain() OptString {
-	return s.ConflictDomain
+// GetGuardrails returns the value of Guardrails.
+func (s *Experiment) GetGuardrails() []ExperimentGuardrail {
+	return s.Guardrails
 }
 
-// GetCreatedAt returns the value of CreatedAt.
-func (s *Experiment) GetCreatedAt() OptDateTime {
-	return s.CreatedAt
-}
-
-// GetCreatedBy returns the value of CreatedBy.
-func (s *Experiment) GetCreatedBy() OptString {
-	return s.CreatedBy
+// GetStatusHistory returns the value of StatusHistory.
+func (s *Experiment) GetStatusHistory() []ExperimentStatusHistory {
+	return s.StatusHistory
 }
 
 // SetID sets the value of ID.
-func (s *Experiment) SetID(val OptString) {
+func (s *Experiment) SetID(val uuid.UUID) {
 	s.ID = val
 }
 
+// SetVersion sets the value of Version.
+func (s *Experiment) SetVersion(val int) {
+	s.Version = val
+}
+
 // SetName sets the value of Name.
-func (s *Experiment) SetName(val OptString) {
+func (s *Experiment) SetName(val string) {
 	s.Name = val
 }
 
-// SetStatus sets the value of Status.
-func (s *Experiment) SetStatus(val OptExperimentStatus) {
-	s.Status = val
+// SetDescription sets the value of Description.
+func (s *Experiment) SetDescription(val OptNilString) {
+	s.Description = val
 }
 
 // SetFeatureKey sets the value of FeatureKey.
-func (s *Experiment) SetFeatureKey(val OptString) {
+func (s *Experiment) SetFeatureKey(val string) {
 	s.FeatureKey = val
+}
+
+// SetHypothesis sets the value of Hypothesis.
+func (s *Experiment) SetHypothesis(val OptNilString) {
+	s.Hypothesis = val
+}
+
+// SetStatus sets the value of Status.
+func (s *Experiment) SetStatus(val ExperimentStatus) {
+	s.Status = val
+}
+
+// SetAllocationPercentage sets the value of AllocationPercentage.
+func (s *Experiment) SetAllocationPercentage(val int) {
+	s.AllocationPercentage = val
+}
+
+// SetTargetingExpression sets the value of TargetingExpression.
+func (s *Experiment) SetTargetingExpression(val OptNilString) {
+	s.TargetingExpression = val
+}
+
+// SetConflictDomain sets the value of ConflictDomain.
+func (s *Experiment) SetConflictDomain(val OptNilString) {
+	s.ConflictDomain = val
+}
+
+// SetDurationDays sets the value of DurationDays.
+func (s *Experiment) SetDurationDays(val OptNilInt) {
+	s.DurationDays = val
+}
+
+// SetEndDate sets the value of EndDate.
+func (s *Experiment) SetEndDate(val OptNilDateTime) {
+	s.EndDate = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *Experiment) SetOutcome(val OptExperimentOutcome) {
+	s.Outcome = val
+}
+
+// SetWinningVariantID sets the value of WinningVariantID.
+func (s *Experiment) SetWinningVariantID(val OptNilString) {
+	s.WinningVariantID = val
+}
+
+// SetReasoning sets the value of Reasoning.
+func (s *Experiment) SetReasoning(val OptNilString) {
+	s.Reasoning = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *Experiment) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetCreatedBy sets the value of CreatedBy.
+func (s *Experiment) SetCreatedBy(val uuid.UUID) {
+	s.CreatedBy = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *Experiment) SetUpdatedAt(val OptDateTime) {
+	s.UpdatedAt = val
 }
 
 // SetVariants sets the value of Variants.
@@ -2250,661 +2597,91 @@ func (s *Experiment) SetVariants(val []Variant) {
 	s.Variants = val
 }
 
-// SetAllocationPercentage sets the value of AllocationPercentage.
-func (s *Experiment) SetAllocationPercentage(val OptInt) {
-	s.AllocationPercentage = val
-}
-
-// SetTargetingExpression sets the value of TargetingExpression.
-func (s *Experiment) SetTargetingExpression(val OptString) {
-	s.TargetingExpression = val
-}
-
-// SetGuardrailExpression sets the value of GuardrailExpression.
-func (s *Experiment) SetGuardrailExpression(val OptString) {
-	s.GuardrailExpression = val
-}
-
 // SetMetrics sets the value of Metrics.
-func (s *Experiment) SetMetrics(val OptExperimentMetrics) {
+func (s *Experiment) SetMetrics(val []ExperimentMetric) {
 	s.Metrics = val
 }
 
-// SetConflictDomain sets the value of ConflictDomain.
-func (s *Experiment) SetConflictDomain(val OptString) {
-	s.ConflictDomain = val
+// SetGuardrails sets the value of Guardrails.
+func (s *Experiment) SetGuardrails(val []ExperimentGuardrail) {
+	s.Guardrails = val
 }
 
-// SetCreatedAt sets the value of CreatedAt.
-func (s *Experiment) SetCreatedAt(val OptDateTime) {
-	s.CreatedAt = val
-}
-
-// SetCreatedBy sets the value of CreatedBy.
-func (s *Experiment) SetCreatedBy(val OptString) {
-	s.CreatedBy = val
+// SetStatusHistory sets the value of StatusHistory.
+func (s *Experiment) SetStatusHistory(val []ExperimentStatusHistory) {
+	s.StatusHistory = val
 }
 
 func (*Experiment) createExperimentRes() {}
+func (*Experiment) getExperimentRes()    {}
 func (*Experiment) updateExperimentRes() {}
 
-// Ref: #/components/schemas/ExperimentApprovalStatus
-type ExperimentApprovalStatus struct {
-	ID                 OptString                               `json:"id"`
-	Status             OptExperimentStatus                     `json:"status"`
-	ApprovalThreshold  OptInt                                  `json:"approval_threshold"`
-	Approvals          []ExperimentApprovalStatusApprovalsItem `json:"approvals"`
-	ApprovalsCount     OptInt                                  `json:"approvals_count"`
-	ApprovalsRemaining OptInt                                  `json:"approvals_remaining"`
-	StatusChangedAt    OptDateTime                             `json:"status_changed_at"`
+// Ref: #/components/schemas/ExperimentGuardrail
+type ExperimentGuardrail struct {
+	ID OptUUID `json:"id"`
+	// Metric keys referenced in the DSL expression.
+	InvolvedMetrics []string    `json:"involved_metrics"`
+	DslExpression   string      `json:"dsl_expression"`
+	WindowMinutes   int         `json:"window_minutes"`
+	CreatedAt       OptDateTime `json:"created_at"`
 }
 
 // GetID returns the value of ID.
-func (s *ExperimentApprovalStatus) GetID() OptString {
+func (s *ExperimentGuardrail) GetID() OptUUID {
 	return s.ID
 }
 
-// GetStatus returns the value of Status.
-func (s *ExperimentApprovalStatus) GetStatus() OptExperimentStatus {
-	return s.Status
+// GetInvolvedMetrics returns the value of InvolvedMetrics.
+func (s *ExperimentGuardrail) GetInvolvedMetrics() []string {
+	return s.InvolvedMetrics
 }
 
-// GetApprovalThreshold returns the value of ApprovalThreshold.
-func (s *ExperimentApprovalStatus) GetApprovalThreshold() OptInt {
-	return s.ApprovalThreshold
+// GetDslExpression returns the value of DslExpression.
+func (s *ExperimentGuardrail) GetDslExpression() string {
+	return s.DslExpression
 }
 
-// GetApprovals returns the value of Approvals.
-func (s *ExperimentApprovalStatus) GetApprovals() []ExperimentApprovalStatusApprovalsItem {
-	return s.Approvals
-}
-
-// GetApprovalsCount returns the value of ApprovalsCount.
-func (s *ExperimentApprovalStatus) GetApprovalsCount() OptInt {
-	return s.ApprovalsCount
-}
-
-// GetApprovalsRemaining returns the value of ApprovalsRemaining.
-func (s *ExperimentApprovalStatus) GetApprovalsRemaining() OptInt {
-	return s.ApprovalsRemaining
-}
-
-// GetStatusChangedAt returns the value of StatusChangedAt.
-func (s *ExperimentApprovalStatus) GetStatusChangedAt() OptDateTime {
-	return s.StatusChangedAt
-}
-
-// SetID sets the value of ID.
-func (s *ExperimentApprovalStatus) SetID(val OptString) {
-	s.ID = val
-}
-
-// SetStatus sets the value of Status.
-func (s *ExperimentApprovalStatus) SetStatus(val OptExperimentStatus) {
-	s.Status = val
-}
-
-// SetApprovalThreshold sets the value of ApprovalThreshold.
-func (s *ExperimentApprovalStatus) SetApprovalThreshold(val OptInt) {
-	s.ApprovalThreshold = val
-}
-
-// SetApprovals sets the value of Approvals.
-func (s *ExperimentApprovalStatus) SetApprovals(val []ExperimentApprovalStatusApprovalsItem) {
-	s.Approvals = val
-}
-
-// SetApprovalsCount sets the value of ApprovalsCount.
-func (s *ExperimentApprovalStatus) SetApprovalsCount(val OptInt) {
-	s.ApprovalsCount = val
-}
-
-// SetApprovalsRemaining sets the value of ApprovalsRemaining.
-func (s *ExperimentApprovalStatus) SetApprovalsRemaining(val OptInt) {
-	s.ApprovalsRemaining = val
-}
-
-// SetStatusChangedAt sets the value of StatusChangedAt.
-func (s *ExperimentApprovalStatus) SetStatusChangedAt(val OptDateTime) {
-	s.StatusChangedAt = val
-}
-
-func (*ExperimentApprovalStatus) approveExperimentRes() {}
-
-type ExperimentApprovalStatusApprovalsItem struct {
-	ApproverID OptString   `json:"approver_id"`
-	Comment    OptString   `json:"comment"`
-	ApprovedAt OptDateTime `json:"approved_at"`
-}
-
-// GetApproverID returns the value of ApproverID.
-func (s *ExperimentApprovalStatusApprovalsItem) GetApproverID() OptString {
-	return s.ApproverID
-}
-
-// GetComment returns the value of Comment.
-func (s *ExperimentApprovalStatusApprovalsItem) GetComment() OptString {
-	return s.Comment
-}
-
-// GetApprovedAt returns the value of ApprovedAt.
-func (s *ExperimentApprovalStatusApprovalsItem) GetApprovedAt() OptDateTime {
-	return s.ApprovedAt
-}
-
-// SetApproverID sets the value of ApproverID.
-func (s *ExperimentApprovalStatusApprovalsItem) SetApproverID(val OptString) {
-	s.ApproverID = val
-}
-
-// SetComment sets the value of Comment.
-func (s *ExperimentApprovalStatusApprovalsItem) SetComment(val OptString) {
-	s.Comment = val
-}
-
-// SetApprovedAt sets the value of ApprovedAt.
-func (s *ExperimentApprovalStatusApprovalsItem) SetApprovedAt(val OptDateTime) {
-	s.ApprovedAt = val
-}
-
-// Ref: #/components/schemas/ExperimentChangesRequested
-type ExperimentChangesRequested struct {
-	ID                 OptString                           `json:"id"`
-	Status             OptExperimentChangesRequestedStatus `json:"status"`
-	ChangesRequestedAt OptDateTime                         `json:"changes_requested_at"`
-	ChangesRequestedBy OptString                           `json:"changes_requested_by"`
-	RequestComment     OptString                           `json:"request_comment"`
-}
-
-// GetID returns the value of ID.
-func (s *ExperimentChangesRequested) GetID() OptString {
-	return s.ID
-}
-
-// GetStatus returns the value of Status.
-func (s *ExperimentChangesRequested) GetStatus() OptExperimentChangesRequestedStatus {
-	return s.Status
-}
-
-// GetChangesRequestedAt returns the value of ChangesRequestedAt.
-func (s *ExperimentChangesRequested) GetChangesRequestedAt() OptDateTime {
-	return s.ChangesRequestedAt
-}
-
-// GetChangesRequestedBy returns the value of ChangesRequestedBy.
-func (s *ExperimentChangesRequested) GetChangesRequestedBy() OptString {
-	return s.ChangesRequestedBy
-}
-
-// GetRequestComment returns the value of RequestComment.
-func (s *ExperimentChangesRequested) GetRequestComment() OptString {
-	return s.RequestComment
-}
-
-// SetID sets the value of ID.
-func (s *ExperimentChangesRequested) SetID(val OptString) {
-	s.ID = val
-}
-
-// SetStatus sets the value of Status.
-func (s *ExperimentChangesRequested) SetStatus(val OptExperimentChangesRequestedStatus) {
-	s.Status = val
-}
-
-// SetChangesRequestedAt sets the value of ChangesRequestedAt.
-func (s *ExperimentChangesRequested) SetChangesRequestedAt(val OptDateTime) {
-	s.ChangesRequestedAt = val
-}
-
-// SetChangesRequestedBy sets the value of ChangesRequestedBy.
-func (s *ExperimentChangesRequested) SetChangesRequestedBy(val OptString) {
-	s.ChangesRequestedBy = val
-}
-
-// SetRequestComment sets the value of RequestComment.
-func (s *ExperimentChangesRequested) SetRequestComment(val OptString) {
-	s.RequestComment = val
-}
-
-func (*ExperimentChangesRequested) requestChangesRes() {}
-
-type ExperimentChangesRequestedStatus string
-
-const (
-	ExperimentChangesRequestedStatusDraft ExperimentChangesRequestedStatus = "draft"
-)
-
-// AllValues returns all ExperimentChangesRequestedStatus values.
-func (ExperimentChangesRequestedStatus) AllValues() []ExperimentChangesRequestedStatus {
-	return []ExperimentChangesRequestedStatus{
-		ExperimentChangesRequestedStatusDraft,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ExperimentChangesRequestedStatus) MarshalText() ([]byte, error) {
-	switch s {
-	case ExperimentChangesRequestedStatusDraft:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ExperimentChangesRequestedStatus) UnmarshalText(data []byte) error {
-	switch ExperimentChangesRequestedStatus(data) {
-	case ExperimentChangesRequestedStatusDraft:
-		*s = ExperimentChangesRequestedStatusDraft
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Ref: #/components/schemas/ExperimentConcluded
-type ExperimentConcluded struct {
-	ID               OptString                    `json:"id"`
-	Status           OptExperimentConcludedStatus `json:"status"`
-	Outcome          OptString                    `json:"outcome"`
-	WinningVariantID OptString                    `json:"winning_variant_id"`
-	Reasoning        OptString                    `json:"reasoning"`
-	ConcludedAt      OptDateTime                  `json:"concluded_at"`
-	ConcludedBy      OptString                    `json:"concluded_by"`
-}
-
-// GetID returns the value of ID.
-func (s *ExperimentConcluded) GetID() OptString {
-	return s.ID
-}
-
-// GetStatus returns the value of Status.
-func (s *ExperimentConcluded) GetStatus() OptExperimentConcludedStatus {
-	return s.Status
-}
-
-// GetOutcome returns the value of Outcome.
-func (s *ExperimentConcluded) GetOutcome() OptString {
-	return s.Outcome
-}
-
-// GetWinningVariantID returns the value of WinningVariantID.
-func (s *ExperimentConcluded) GetWinningVariantID() OptString {
-	return s.WinningVariantID
-}
-
-// GetReasoning returns the value of Reasoning.
-func (s *ExperimentConcluded) GetReasoning() OptString {
-	return s.Reasoning
-}
-
-// GetConcludedAt returns the value of ConcludedAt.
-func (s *ExperimentConcluded) GetConcludedAt() OptDateTime {
-	return s.ConcludedAt
-}
-
-// GetConcludedBy returns the value of ConcludedBy.
-func (s *ExperimentConcluded) GetConcludedBy() OptString {
-	return s.ConcludedBy
-}
-
-// SetID sets the value of ID.
-func (s *ExperimentConcluded) SetID(val OptString) {
-	s.ID = val
-}
-
-// SetStatus sets the value of Status.
-func (s *ExperimentConcluded) SetStatus(val OptExperimentConcludedStatus) {
-	s.Status = val
-}
-
-// SetOutcome sets the value of Outcome.
-func (s *ExperimentConcluded) SetOutcome(val OptString) {
-	s.Outcome = val
-}
-
-// SetWinningVariantID sets the value of WinningVariantID.
-func (s *ExperimentConcluded) SetWinningVariantID(val OptString) {
-	s.WinningVariantID = val
-}
-
-// SetReasoning sets the value of Reasoning.
-func (s *ExperimentConcluded) SetReasoning(val OptString) {
-	s.Reasoning = val
-}
-
-// SetConcludedAt sets the value of ConcludedAt.
-func (s *ExperimentConcluded) SetConcludedAt(val OptDateTime) {
-	s.ConcludedAt = val
-}
-
-// SetConcludedBy sets the value of ConcludedBy.
-func (s *ExperimentConcluded) SetConcludedBy(val OptString) {
-	s.ConcludedBy = val
-}
-
-func (*ExperimentConcluded) concludeExperimentRes() {}
-
-type ExperimentConcludedStatus string
-
-const (
-	ExperimentConcludedStatusConcluded ExperimentConcludedStatus = "concluded"
-)
-
-// AllValues returns all ExperimentConcludedStatus values.
-func (ExperimentConcludedStatus) AllValues() []ExperimentConcludedStatus {
-	return []ExperimentConcludedStatus{
-		ExperimentConcludedStatusConcluded,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ExperimentConcludedStatus) MarshalText() ([]byte, error) {
-	switch s {
-	case ExperimentConcludedStatusConcluded:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ExperimentConcludedStatus) UnmarshalText(data []byte) error {
-	switch ExperimentConcludedStatus(data) {
-	case ExperimentConcludedStatusConcluded:
-		*s = ExperimentConcludedStatusConcluded
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Merged schema.
-// Ref: #/components/schemas/ExperimentDetails
-type ExperimentDetails struct {
-	ID                   OptString                        `json:"id"`
-	Name                 OptString                        `json:"name"`
-	Status               OptExperimentStatus              `json:"status"`
-	FeatureKey           OptString                        `json:"feature_key"`
-	Variants             []Variant                        `json:"variants"`
-	AllocationPercentage OptInt                           `json:"allocation_percentage"`
-	TargetingExpression  OptString                        `json:"targeting_expression"`
-	GuardrailExpression  OptString                        `json:"guardrail_expression"`
-	Metrics              OptExperimentDetailsMetrics      `json:"metrics"`
-	ConflictDomain       OptString                        `json:"conflict_domain"`
-	CreatedAt            OptDateTime                      `json:"created_at"`
-	CreatedBy            OptString                        `json:"created_by"`
-	Lifecycle            OptExperimentDetailsLifecycle    `json:"lifecycle"`
-	ConflictInfo         OptExperimentDetailsConflictInfo `json:"conflict_info"`
-}
-
-// GetID returns the value of ID.
-func (s *ExperimentDetails) GetID() OptString {
-	return s.ID
-}
-
-// GetName returns the value of Name.
-func (s *ExperimentDetails) GetName() OptString {
-	return s.Name
-}
-
-// GetStatus returns the value of Status.
-func (s *ExperimentDetails) GetStatus() OptExperimentStatus {
-	return s.Status
-}
-
-// GetFeatureKey returns the value of FeatureKey.
-func (s *ExperimentDetails) GetFeatureKey() OptString {
-	return s.FeatureKey
-}
-
-// GetVariants returns the value of Variants.
-func (s *ExperimentDetails) GetVariants() []Variant {
-	return s.Variants
-}
-
-// GetAllocationPercentage returns the value of AllocationPercentage.
-func (s *ExperimentDetails) GetAllocationPercentage() OptInt {
-	return s.AllocationPercentage
-}
-
-// GetTargetingExpression returns the value of TargetingExpression.
-func (s *ExperimentDetails) GetTargetingExpression() OptString {
-	return s.TargetingExpression
-}
-
-// GetGuardrailExpression returns the value of GuardrailExpression.
-func (s *ExperimentDetails) GetGuardrailExpression() OptString {
-	return s.GuardrailExpression
-}
-
-// GetMetrics returns the value of Metrics.
-func (s *ExperimentDetails) GetMetrics() OptExperimentDetailsMetrics {
-	return s.Metrics
-}
-
-// GetConflictDomain returns the value of ConflictDomain.
-func (s *ExperimentDetails) GetConflictDomain() OptString {
-	return s.ConflictDomain
+// GetWindowMinutes returns the value of WindowMinutes.
+func (s *ExperimentGuardrail) GetWindowMinutes() int {
+	return s.WindowMinutes
 }
 
 // GetCreatedAt returns the value of CreatedAt.
-func (s *ExperimentDetails) GetCreatedAt() OptDateTime {
+func (s *ExperimentGuardrail) GetCreatedAt() OptDateTime {
 	return s.CreatedAt
-}
-
-// GetCreatedBy returns the value of CreatedBy.
-func (s *ExperimentDetails) GetCreatedBy() OptString {
-	return s.CreatedBy
-}
-
-// GetLifecycle returns the value of Lifecycle.
-func (s *ExperimentDetails) GetLifecycle() OptExperimentDetailsLifecycle {
-	return s.Lifecycle
-}
-
-// GetConflictInfo returns the value of ConflictInfo.
-func (s *ExperimentDetails) GetConflictInfo() OptExperimentDetailsConflictInfo {
-	return s.ConflictInfo
 }
 
 // SetID sets the value of ID.
-func (s *ExperimentDetails) SetID(val OptString) {
+func (s *ExperimentGuardrail) SetID(val OptUUID) {
 	s.ID = val
 }
 
-// SetName sets the value of Name.
-func (s *ExperimentDetails) SetName(val OptString) {
-	s.Name = val
+// SetInvolvedMetrics sets the value of InvolvedMetrics.
+func (s *ExperimentGuardrail) SetInvolvedMetrics(val []string) {
+	s.InvolvedMetrics = val
 }
 
-// SetStatus sets the value of Status.
-func (s *ExperimentDetails) SetStatus(val OptExperimentStatus) {
-	s.Status = val
+// SetDslExpression sets the value of DslExpression.
+func (s *ExperimentGuardrail) SetDslExpression(val string) {
+	s.DslExpression = val
 }
 
-// SetFeatureKey sets the value of FeatureKey.
-func (s *ExperimentDetails) SetFeatureKey(val OptString) {
-	s.FeatureKey = val
-}
-
-// SetVariants sets the value of Variants.
-func (s *ExperimentDetails) SetVariants(val []Variant) {
-	s.Variants = val
-}
-
-// SetAllocationPercentage sets the value of AllocationPercentage.
-func (s *ExperimentDetails) SetAllocationPercentage(val OptInt) {
-	s.AllocationPercentage = val
-}
-
-// SetTargetingExpression sets the value of TargetingExpression.
-func (s *ExperimentDetails) SetTargetingExpression(val OptString) {
-	s.TargetingExpression = val
-}
-
-// SetGuardrailExpression sets the value of GuardrailExpression.
-func (s *ExperimentDetails) SetGuardrailExpression(val OptString) {
-	s.GuardrailExpression = val
-}
-
-// SetMetrics sets the value of Metrics.
-func (s *ExperimentDetails) SetMetrics(val OptExperimentDetailsMetrics) {
-	s.Metrics = val
-}
-
-// SetConflictDomain sets the value of ConflictDomain.
-func (s *ExperimentDetails) SetConflictDomain(val OptString) {
-	s.ConflictDomain = val
+// SetWindowMinutes sets the value of WindowMinutes.
+func (s *ExperimentGuardrail) SetWindowMinutes(val int) {
+	s.WindowMinutes = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.
-func (s *ExperimentDetails) SetCreatedAt(val OptDateTime) {
+func (s *ExperimentGuardrail) SetCreatedAt(val OptDateTime) {
 	s.CreatedAt = val
-}
-
-// SetCreatedBy sets the value of CreatedBy.
-func (s *ExperimentDetails) SetCreatedBy(val OptString) {
-	s.CreatedBy = val
-}
-
-// SetLifecycle sets the value of Lifecycle.
-func (s *ExperimentDetails) SetLifecycle(val OptExperimentDetailsLifecycle) {
-	s.Lifecycle = val
-}
-
-// SetConflictInfo sets the value of ConflictInfo.
-func (s *ExperimentDetails) SetConflictInfo(val OptExperimentDetailsConflictInfo) {
-	s.ConflictInfo = val
-}
-
-func (*ExperimentDetails) getExperimentRes() {}
-
-type ExperimentDetailsConflictInfo struct {
-	ConflictDomain         OptString `json:"conflict_domain"`
-	ConflictingExperiments []string  `json:"conflicting_experiments"`
-}
-
-// GetConflictDomain returns the value of ConflictDomain.
-func (s *ExperimentDetailsConflictInfo) GetConflictDomain() OptString {
-	return s.ConflictDomain
-}
-
-// GetConflictingExperiments returns the value of ConflictingExperiments.
-func (s *ExperimentDetailsConflictInfo) GetConflictingExperiments() []string {
-	return s.ConflictingExperiments
-}
-
-// SetConflictDomain sets the value of ConflictDomain.
-func (s *ExperimentDetailsConflictInfo) SetConflictDomain(val OptString) {
-	s.ConflictDomain = val
-}
-
-// SetConflictingExperiments sets the value of ConflictingExperiments.
-func (s *ExperimentDetailsConflictInfo) SetConflictingExperiments(val []string) {
-	s.ConflictingExperiments = val
-}
-
-type ExperimentDetailsLifecycle struct {
-	CreatedAt   OptDateTime    `json:"created_at"`
-	SubmittedAt OptNilDateTime `json:"submitted_at"`
-	ApprovedAt  OptNilDateTime `json:"approved_at"`
-	StartedAt   OptNilDateTime `json:"started_at"`
-	StoppedAt   OptNilDateTime `json:"stopped_at"`
-	ConcludedAt OptNilDateTime `json:"concluded_at"`
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *ExperimentDetailsLifecycle) GetCreatedAt() OptDateTime {
-	return s.CreatedAt
-}
-
-// GetSubmittedAt returns the value of SubmittedAt.
-func (s *ExperimentDetailsLifecycle) GetSubmittedAt() OptNilDateTime {
-	return s.SubmittedAt
-}
-
-// GetApprovedAt returns the value of ApprovedAt.
-func (s *ExperimentDetailsLifecycle) GetApprovedAt() OptNilDateTime {
-	return s.ApprovedAt
-}
-
-// GetStartedAt returns the value of StartedAt.
-func (s *ExperimentDetailsLifecycle) GetStartedAt() OptNilDateTime {
-	return s.StartedAt
-}
-
-// GetStoppedAt returns the value of StoppedAt.
-func (s *ExperimentDetailsLifecycle) GetStoppedAt() OptNilDateTime {
-	return s.StoppedAt
-}
-
-// GetConcludedAt returns the value of ConcludedAt.
-func (s *ExperimentDetailsLifecycle) GetConcludedAt() OptNilDateTime {
-	return s.ConcludedAt
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *ExperimentDetailsLifecycle) SetCreatedAt(val OptDateTime) {
-	s.CreatedAt = val
-}
-
-// SetSubmittedAt sets the value of SubmittedAt.
-func (s *ExperimentDetailsLifecycle) SetSubmittedAt(val OptNilDateTime) {
-	s.SubmittedAt = val
-}
-
-// SetApprovedAt sets the value of ApprovedAt.
-func (s *ExperimentDetailsLifecycle) SetApprovedAt(val OptNilDateTime) {
-	s.ApprovedAt = val
-}
-
-// SetStartedAt sets the value of StartedAt.
-func (s *ExperimentDetailsLifecycle) SetStartedAt(val OptNilDateTime) {
-	s.StartedAt = val
-}
-
-// SetStoppedAt sets the value of StoppedAt.
-func (s *ExperimentDetailsLifecycle) SetStoppedAt(val OptNilDateTime) {
-	s.StoppedAt = val
-}
-
-// SetConcludedAt sets the value of ConcludedAt.
-func (s *ExperimentDetailsLifecycle) SetConcludedAt(val OptNilDateTime) {
-	s.ConcludedAt = val
-}
-
-type ExperimentDetailsMetrics struct {
-	Primary   []string `json:"primary"`
-	Secondary []string `json:"secondary"`
-}
-
-// GetPrimary returns the value of Primary.
-func (s *ExperimentDetailsMetrics) GetPrimary() []string {
-	return s.Primary
-}
-
-// GetSecondary returns the value of Secondary.
-func (s *ExperimentDetailsMetrics) GetSecondary() []string {
-	return s.Secondary
-}
-
-// SetPrimary sets the value of Primary.
-func (s *ExperimentDetailsMetrics) SetPrimary(val []string) {
-	s.Primary = val
-}
-
-// SetSecondary sets the value of Secondary.
-func (s *ExperimentDetailsMetrics) SetSecondary(val []string) {
-	s.Secondary = val
 }
 
 // Ref: #/components/schemas/ExperimentList
 type ExperimentList struct {
 	Data  []Experiment `json:"data"`
-	Page  OptInt       `json:"page"`
-	Limit OptInt       `json:"limit"`
-	Total OptInt       `json:"total"`
+	Page  int          `json:"page"`
+	Limit int          `json:"limit"`
+	Total int          `json:"total"`
 }
 
 // GetData returns the value of Data.
@@ -2913,17 +2690,17 @@ func (s *ExperimentList) GetData() []Experiment {
 }
 
 // GetPage returns the value of Page.
-func (s *ExperimentList) GetPage() OptInt {
+func (s *ExperimentList) GetPage() int {
 	return s.Page
 }
 
 // GetLimit returns the value of Limit.
-func (s *ExperimentList) GetLimit() OptInt {
+func (s *ExperimentList) GetLimit() int {
 	return s.Limit
 }
 
 // GetTotal returns the value of Total.
-func (s *ExperimentList) GetTotal() OptInt {
+func (s *ExperimentList) GetTotal() int {
 	return s.Total
 }
 
@@ -2933,112 +2710,92 @@ func (s *ExperimentList) SetData(val []Experiment) {
 }
 
 // SetPage sets the value of Page.
-func (s *ExperimentList) SetPage(val OptInt) {
+func (s *ExperimentList) SetPage(val int) {
 	s.Page = val
 }
 
 // SetLimit sets the value of Limit.
-func (s *ExperimentList) SetLimit(val OptInt) {
+func (s *ExperimentList) SetLimit(val int) {
 	s.Limit = val
 }
 
 // SetTotal sets the value of Total.
-func (s *ExperimentList) SetTotal(val OptInt) {
+func (s *ExperimentList) SetTotal(val int) {
 	s.Total = val
 }
 
-type ExperimentMetrics struct {
-	Primary   []string `json:"primary"`
-	Secondary []string `json:"secondary"`
-}
+func (*ExperimentList) listExperimentsRes() {}
 
-// GetPrimary returns the value of Primary.
-func (s *ExperimentMetrics) GetPrimary() []string {
-	return s.Primary
-}
-
-// GetSecondary returns the value of Secondary.
-func (s *ExperimentMetrics) GetSecondary() []string {
-	return s.Secondary
-}
-
-// SetPrimary sets the value of Primary.
-func (s *ExperimentMetrics) SetPrimary(val []string) {
-	s.Primary = val
-}
-
-// SetSecondary sets the value of Secondary.
-func (s *ExperimentMetrics) SetSecondary(val []string) {
-	s.Secondary = val
-}
-
-// Ref: #/components/schemas/ExperimentPaused
-type ExperimentPaused struct {
-	ID          OptString                 `json:"id"`
-	Status      OptExperimentPausedStatus `json:"status"`
-	PausedAt    OptDateTime               `json:"paused_at"`
-	PauseReason OptString                 `json:"pause_reason"`
+// Ref: #/components/schemas/ExperimentMetric
+type ExperimentMetric struct {
+	ID        OptUUID              `json:"id"`
+	MetricKey string               `json:"metric_key"`
+	Role      ExperimentMetricRole `json:"role"`
+	CreatedAt OptDateTime          `json:"created_at"`
 }
 
 // GetID returns the value of ID.
-func (s *ExperimentPaused) GetID() OptString {
+func (s *ExperimentMetric) GetID() OptUUID {
 	return s.ID
 }
 
-// GetStatus returns the value of Status.
-func (s *ExperimentPaused) GetStatus() OptExperimentPausedStatus {
-	return s.Status
+// GetMetricKey returns the value of MetricKey.
+func (s *ExperimentMetric) GetMetricKey() string {
+	return s.MetricKey
 }
 
-// GetPausedAt returns the value of PausedAt.
-func (s *ExperimentPaused) GetPausedAt() OptDateTime {
-	return s.PausedAt
+// GetRole returns the value of Role.
+func (s *ExperimentMetric) GetRole() ExperimentMetricRole {
+	return s.Role
 }
 
-// GetPauseReason returns the value of PauseReason.
-func (s *ExperimentPaused) GetPauseReason() OptString {
-	return s.PauseReason
+// GetCreatedAt returns the value of CreatedAt.
+func (s *ExperimentMetric) GetCreatedAt() OptDateTime {
+	return s.CreatedAt
 }
 
 // SetID sets the value of ID.
-func (s *ExperimentPaused) SetID(val OptString) {
+func (s *ExperimentMetric) SetID(val OptUUID) {
 	s.ID = val
 }
 
-// SetStatus sets the value of Status.
-func (s *ExperimentPaused) SetStatus(val OptExperimentPausedStatus) {
-	s.Status = val
+// SetMetricKey sets the value of MetricKey.
+func (s *ExperimentMetric) SetMetricKey(val string) {
+	s.MetricKey = val
 }
 
-// SetPausedAt sets the value of PausedAt.
-func (s *ExperimentPaused) SetPausedAt(val OptDateTime) {
-	s.PausedAt = val
+// SetRole sets the value of Role.
+func (s *ExperimentMetric) SetRole(val ExperimentMetricRole) {
+	s.Role = val
 }
 
-// SetPauseReason sets the value of PauseReason.
-func (s *ExperimentPaused) SetPauseReason(val OptString) {
-	s.PauseReason = val
+// SetCreatedAt sets the value of CreatedAt.
+func (s *ExperimentMetric) SetCreatedAt(val OptDateTime) {
+	s.CreatedAt = val
 }
 
-func (*ExperimentPaused) pauseExperimentRes() {}
-
-type ExperimentPausedStatus string
+// Ref: #/components/schemas/ExperimentMetricRole
+type ExperimentMetricRole string
 
 const (
-	ExperimentPausedStatusPaused ExperimentPausedStatus = "paused"
+	ExperimentMetricRolePrimary   ExperimentMetricRole = "primary"
+	ExperimentMetricRoleSecondary ExperimentMetricRole = "secondary"
 )
 
-// AllValues returns all ExperimentPausedStatus values.
-func (ExperimentPausedStatus) AllValues() []ExperimentPausedStatus {
-	return []ExperimentPausedStatus{
-		ExperimentPausedStatusPaused,
+// AllValues returns all ExperimentMetricRole values.
+func (ExperimentMetricRole) AllValues() []ExperimentMetricRole {
+	return []ExperimentMetricRole{
+		ExperimentMetricRolePrimary,
+		ExperimentMetricRoleSecondary,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s ExperimentPausedStatus) MarshalText() ([]byte, error) {
+func (s ExperimentMetricRole) MarshalText() ([]byte, error) {
 	switch s {
-	case ExperimentPausedStatusPaused:
+	case ExperimentMetricRolePrimary:
+		return []byte(s), nil
+	case ExperimentMetricRoleSecondary:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -3046,94 +2803,45 @@ func (s ExperimentPausedStatus) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ExperimentPausedStatus) UnmarshalText(data []byte) error {
-	switch ExperimentPausedStatus(data) {
-	case ExperimentPausedStatusPaused:
-		*s = ExperimentPausedStatusPaused
+func (s *ExperimentMetricRole) UnmarshalText(data []byte) error {
+	switch ExperimentMetricRole(data) {
+	case ExperimentMetricRolePrimary:
+		*s = ExperimentMetricRolePrimary
+		return nil
+	case ExperimentMetricRoleSecondary:
+		*s = ExperimentMetricRoleSecondary
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
 
-// Ref: #/components/schemas/ExperimentRejected
-type ExperimentRejected struct {
-	ID              OptString                   `json:"id"`
-	Status          OptExperimentRejectedStatus `json:"status"`
-	RejectedAt      OptDateTime                 `json:"rejected_at"`
-	RejectedBy      OptString                   `json:"rejected_by"`
-	RejectionReason OptString                   `json:"rejection_reason"`
-}
-
-// GetID returns the value of ID.
-func (s *ExperimentRejected) GetID() OptString {
-	return s.ID
-}
-
-// GetStatus returns the value of Status.
-func (s *ExperimentRejected) GetStatus() OptExperimentRejectedStatus {
-	return s.Status
-}
-
-// GetRejectedAt returns the value of RejectedAt.
-func (s *ExperimentRejected) GetRejectedAt() OptDateTime {
-	return s.RejectedAt
-}
-
-// GetRejectedBy returns the value of RejectedBy.
-func (s *ExperimentRejected) GetRejectedBy() OptString {
-	return s.RejectedBy
-}
-
-// GetRejectionReason returns the value of RejectionReason.
-func (s *ExperimentRejected) GetRejectionReason() OptString {
-	return s.RejectionReason
-}
-
-// SetID sets the value of ID.
-func (s *ExperimentRejected) SetID(val OptString) {
-	s.ID = val
-}
-
-// SetStatus sets the value of Status.
-func (s *ExperimentRejected) SetStatus(val OptExperimentRejectedStatus) {
-	s.Status = val
-}
-
-// SetRejectedAt sets the value of RejectedAt.
-func (s *ExperimentRejected) SetRejectedAt(val OptDateTime) {
-	s.RejectedAt = val
-}
-
-// SetRejectedBy sets the value of RejectedBy.
-func (s *ExperimentRejected) SetRejectedBy(val OptString) {
-	s.RejectedBy = val
-}
-
-// SetRejectionReason sets the value of RejectionReason.
-func (s *ExperimentRejected) SetRejectionReason(val OptString) {
-	s.RejectionReason = val
-}
-
-func (*ExperimentRejected) rejectExperimentRes() {}
-
-type ExperimentRejectedStatus string
+// Ref: #/components/schemas/ExperimentOutcome
+type ExperimentOutcome string
 
 const (
-	ExperimentRejectedStatusRejected ExperimentRejectedStatus = "rejected"
+	ExperimentOutcomeRollout  ExperimentOutcome = "rollout"
+	ExperimentOutcomeRollback ExperimentOutcome = "rollback"
+	ExperimentOutcomeNoEffect ExperimentOutcome = "no_effect"
 )
 
-// AllValues returns all ExperimentRejectedStatus values.
-func (ExperimentRejectedStatus) AllValues() []ExperimentRejectedStatus {
-	return []ExperimentRejectedStatus{
-		ExperimentRejectedStatusRejected,
+// AllValues returns all ExperimentOutcome values.
+func (ExperimentOutcome) AllValues() []ExperimentOutcome {
+	return []ExperimentOutcome{
+		ExperimentOutcomeRollout,
+		ExperimentOutcomeRollback,
+		ExperimentOutcomeNoEffect,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s ExperimentRejectedStatus) MarshalText() ([]byte, error) {
+func (s ExperimentOutcome) MarshalText() ([]byte, error) {
 	switch s {
-	case ExperimentRejectedStatusRejected:
+	case ExperimentOutcomeRollout:
+		return []byte(s), nil
+	case ExperimentOutcomeRollback:
+		return []byte(s), nil
+	case ExperimentOutcomeNoEffect:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -3141,10 +2849,16 @@ func (s ExperimentRejectedStatus) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ExperimentRejectedStatus) UnmarshalText(data []byte) error {
-	switch ExperimentRejectedStatus(data) {
-	case ExperimentRejectedStatusRejected:
-		*s = ExperimentRejectedStatusRejected
+func (s *ExperimentOutcome) UnmarshalText(data []byte) error {
+	switch ExperimentOutcome(data) {
+	case ExperimentOutcomeRollout:
+		*s = ExperimentOutcomeRollout
+		return nil
+	case ExperimentOutcomeRollback:
+		*s = ExperimentOutcomeRollback
+		return nil
+	case ExperimentOutcomeNoEffect:
+		*s = ExperimentOutcomeNoEffect
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -3482,161 +3196,74 @@ func (s *ExperimentReportVariantsSummaryItem) SetExposuresCount(val OptInt) {
 	s.ExposuresCount = val
 }
 
-// Ref: #/components/schemas/ExperimentResumed
-type ExperimentResumed struct {
-	ID        OptString                  `json:"id"`
-	Status    OptExperimentResumedStatus `json:"status"`
-	ResumedAt OptDateTime                `json:"resumed_at"`
+// Ref: #/components/schemas/ExperimentReview
+type ExperimentReview struct {
+	ID                OptUUID         `json:"id"`
+	ReviewerID        OptUUID         `json:"reviewer_id"`
+	Status            OptReviewStatus `json:"status"`
+	ExperimentVersion OptInt          `json:"experiment_version"`
+	Comment           OptNilString    `json:"comment"`
+	ReviewedAt        OptDateTime     `json:"reviewed_at"`
 }
 
 // GetID returns the value of ID.
-func (s *ExperimentResumed) GetID() OptString {
+func (s *ExperimentReview) GetID() OptUUID {
 	return s.ID
 }
 
-// GetStatus returns the value of Status.
-func (s *ExperimentResumed) GetStatus() OptExperimentResumedStatus {
-	return s.Status
-}
-
-// GetResumedAt returns the value of ResumedAt.
-func (s *ExperimentResumed) GetResumedAt() OptDateTime {
-	return s.ResumedAt
-}
-
-// SetID sets the value of ID.
-func (s *ExperimentResumed) SetID(val OptString) {
-	s.ID = val
-}
-
-// SetStatus sets the value of Status.
-func (s *ExperimentResumed) SetStatus(val OptExperimentResumedStatus) {
-	s.Status = val
-}
-
-// SetResumedAt sets the value of ResumedAt.
-func (s *ExperimentResumed) SetResumedAt(val OptDateTime) {
-	s.ResumedAt = val
-}
-
-func (*ExperimentResumed) resumeExperimentRes() {}
-
-type ExperimentResumedStatus string
-
-const (
-	ExperimentResumedStatusActive ExperimentResumedStatus = "active"
-)
-
-// AllValues returns all ExperimentResumedStatus values.
-func (ExperimentResumedStatus) AllValues() []ExperimentResumedStatus {
-	return []ExperimentResumedStatus{
-		ExperimentResumedStatusActive,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ExperimentResumedStatus) MarshalText() ([]byte, error) {
-	switch s {
-	case ExperimentResumedStatusActive:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ExperimentResumedStatus) UnmarshalText(data []byte) error {
-	switch ExperimentResumedStatus(data) {
-	case ExperimentResumedStatusActive:
-		*s = ExperimentResumedStatusActive
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Ref: #/components/schemas/ExperimentStarted
-type ExperimentStarted struct {
-	ID        OptString                  `json:"id"`
-	Status    OptExperimentStartedStatus `json:"status"`
-	StartedAt OptDateTime                `json:"started_at"`
-	StartedBy OptString                  `json:"started_by"`
-}
-
-// GetID returns the value of ID.
-func (s *ExperimentStarted) GetID() OptString {
-	return s.ID
+// GetReviewerID returns the value of ReviewerID.
+func (s *ExperimentReview) GetReviewerID() OptUUID {
+	return s.ReviewerID
 }
 
 // GetStatus returns the value of Status.
-func (s *ExperimentStarted) GetStatus() OptExperimentStartedStatus {
+func (s *ExperimentReview) GetStatus() OptReviewStatus {
 	return s.Status
 }
 
-// GetStartedAt returns the value of StartedAt.
-func (s *ExperimentStarted) GetStartedAt() OptDateTime {
-	return s.StartedAt
+// GetExperimentVersion returns the value of ExperimentVersion.
+func (s *ExperimentReview) GetExperimentVersion() OptInt {
+	return s.ExperimentVersion
 }
 
-// GetStartedBy returns the value of StartedBy.
-func (s *ExperimentStarted) GetStartedBy() OptString {
-	return s.StartedBy
+// GetComment returns the value of Comment.
+func (s *ExperimentReview) GetComment() OptNilString {
+	return s.Comment
+}
+
+// GetReviewedAt returns the value of ReviewedAt.
+func (s *ExperimentReview) GetReviewedAt() OptDateTime {
+	return s.ReviewedAt
 }
 
 // SetID sets the value of ID.
-func (s *ExperimentStarted) SetID(val OptString) {
+func (s *ExperimentReview) SetID(val OptUUID) {
 	s.ID = val
 }
 
+// SetReviewerID sets the value of ReviewerID.
+func (s *ExperimentReview) SetReviewerID(val OptUUID) {
+	s.ReviewerID = val
+}
+
 // SetStatus sets the value of Status.
-func (s *ExperimentStarted) SetStatus(val OptExperimentStartedStatus) {
+func (s *ExperimentReview) SetStatus(val OptReviewStatus) {
 	s.Status = val
 }
 
-// SetStartedAt sets the value of StartedAt.
-func (s *ExperimentStarted) SetStartedAt(val OptDateTime) {
-	s.StartedAt = val
+// SetExperimentVersion sets the value of ExperimentVersion.
+func (s *ExperimentReview) SetExperimentVersion(val OptInt) {
+	s.ExperimentVersion = val
 }
 
-// SetStartedBy sets the value of StartedBy.
-func (s *ExperimentStarted) SetStartedBy(val OptString) {
-	s.StartedBy = val
+// SetComment sets the value of Comment.
+func (s *ExperimentReview) SetComment(val OptNilString) {
+	s.Comment = val
 }
 
-func (*ExperimentStarted) startExperimentRes() {}
-
-type ExperimentStartedStatus string
-
-const (
-	ExperimentStartedStatusActive ExperimentStartedStatus = "active"
-)
-
-// AllValues returns all ExperimentStartedStatus values.
-func (ExperimentStartedStatus) AllValues() []ExperimentStartedStatus {
-	return []ExperimentStartedStatus{
-		ExperimentStartedStatusActive,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ExperimentStartedStatus) MarshalText() ([]byte, error) {
-	switch s {
-	case ExperimentStartedStatusActive:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ExperimentStartedStatus) UnmarshalText(data []byte) error {
-	switch ExperimentStartedStatus(data) {
-	case ExperimentStartedStatusActive:
-		*s = ExperimentStartedStatusActive
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
+// SetReviewedAt sets the value of ReviewedAt.
+func (s *ExperimentReview) SetReviewedAt(val OptDateTime) {
+	s.ReviewedAt = val
 }
 
 // Ref: #/components/schemas/ExperimentStatus
@@ -3651,6 +3278,7 @@ const (
 	ExperimentStatusStopped       ExperimentStatus = "stopped"
 	ExperimentStatusConcluded     ExperimentStatus = "concluded"
 	ExperimentStatusRejected      ExperimentStatus = "rejected"
+	ExperimentStatusArchived      ExperimentStatus = "archived"
 )
 
 // AllValues returns all ExperimentStatus values.
@@ -3664,6 +3292,7 @@ func (ExperimentStatus) AllValues() []ExperimentStatus {
 		ExperimentStatusStopped,
 		ExperimentStatusConcluded,
 		ExperimentStatusRejected,
+		ExperimentStatusArchived,
 	}
 }
 
@@ -3685,6 +3314,8 @@ func (s ExperimentStatus) MarshalText() ([]byte, error) {
 	case ExperimentStatusConcluded:
 		return []byte(s), nil
 	case ExperimentStatusRejected:
+		return []byte(s), nil
+	case ExperimentStatusArchived:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -3718,239 +3349,111 @@ func (s *ExperimentStatus) UnmarshalText(data []byte) error {
 	case ExperimentStatusRejected:
 		*s = ExperimentStatusRejected
 		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Ref: #/components/schemas/ExperimentStopped
-type ExperimentStopped struct {
-	ID         OptString                  `json:"id"`
-	Status     OptExperimentStoppedStatus `json:"status"`
-	StoppedAt  OptDateTime                `json:"stopped_at"`
-	StopReason OptString                  `json:"stop_reason"`
-}
-
-// GetID returns the value of ID.
-func (s *ExperimentStopped) GetID() OptString {
-	return s.ID
-}
-
-// GetStatus returns the value of Status.
-func (s *ExperimentStopped) GetStatus() OptExperimentStoppedStatus {
-	return s.Status
-}
-
-// GetStoppedAt returns the value of StoppedAt.
-func (s *ExperimentStopped) GetStoppedAt() OptDateTime {
-	return s.StoppedAt
-}
-
-// GetStopReason returns the value of StopReason.
-func (s *ExperimentStopped) GetStopReason() OptString {
-	return s.StopReason
-}
-
-// SetID sets the value of ID.
-func (s *ExperimentStopped) SetID(val OptString) {
-	s.ID = val
-}
-
-// SetStatus sets the value of Status.
-func (s *ExperimentStopped) SetStatus(val OptExperimentStoppedStatus) {
-	s.Status = val
-}
-
-// SetStoppedAt sets the value of StoppedAt.
-func (s *ExperimentStopped) SetStoppedAt(val OptDateTime) {
-	s.StoppedAt = val
-}
-
-// SetStopReason sets the value of StopReason.
-func (s *ExperimentStopped) SetStopReason(val OptString) {
-	s.StopReason = val
-}
-
-func (*ExperimentStopped) stopExperimentRes() {}
-
-type ExperimentStoppedStatus string
-
-const (
-	ExperimentStoppedStatusStopped ExperimentStoppedStatus = "stopped"
-)
-
-// AllValues returns all ExperimentStoppedStatus values.
-func (ExperimentStoppedStatus) AllValues() []ExperimentStoppedStatus {
-	return []ExperimentStoppedStatus{
-		ExperimentStoppedStatusStopped,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ExperimentStoppedStatus) MarshalText() ([]byte, error) {
-	switch s {
-	case ExperimentStoppedStatusStopped:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ExperimentStoppedStatus) UnmarshalText(data []byte) error {
-	switch ExperimentStoppedStatus(data) {
-	case ExperimentStoppedStatusStopped:
-		*s = ExperimentStoppedStatusStopped
+	case ExperimentStatusArchived:
+		*s = ExperimentStatusArchived
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
 
-// Ref: #/components/schemas/ExperimentSubmitted
-type ExperimentSubmitted struct {
-	ID                OptString                    `json:"id"`
-	Status            OptExperimentSubmittedStatus `json:"status"`
-	SubmittedAt       OptDateTime                  `json:"submitted_at"`
-	SubmittedBy       OptString                    `json:"submitted_by"`
-	Reviewers         []string                     `json:"reviewers"`
-	ApprovalThreshold OptInt                       `json:"approval_threshold"`
-	ApprovalsCount    OptInt                       `json:"approvals_count"`
+// Ref: #/components/schemas/ExperimentStatusHistory
+type ExperimentStatusHistory struct {
+	ID         OptUUID             `json:"id"`
+	FromStatus OptExperimentStatus `json:"from_status"`
+	ToStatus   OptExperimentStatus `json:"to_status"`
+	ChangedBy  OptUUID             `json:"changed_by"`
+	Reason     OptNilString        `json:"reason"`
+	ChangedAt  OptDateTime         `json:"changed_at"`
 }
 
 // GetID returns the value of ID.
-func (s *ExperimentSubmitted) GetID() OptString {
+func (s *ExperimentStatusHistory) GetID() OptUUID {
 	return s.ID
 }
 
-// GetStatus returns the value of Status.
-func (s *ExperimentSubmitted) GetStatus() OptExperimentSubmittedStatus {
-	return s.Status
+// GetFromStatus returns the value of FromStatus.
+func (s *ExperimentStatusHistory) GetFromStatus() OptExperimentStatus {
+	return s.FromStatus
 }
 
-// GetSubmittedAt returns the value of SubmittedAt.
-func (s *ExperimentSubmitted) GetSubmittedAt() OptDateTime {
-	return s.SubmittedAt
+// GetToStatus returns the value of ToStatus.
+func (s *ExperimentStatusHistory) GetToStatus() OptExperimentStatus {
+	return s.ToStatus
 }
 
-// GetSubmittedBy returns the value of SubmittedBy.
-func (s *ExperimentSubmitted) GetSubmittedBy() OptString {
-	return s.SubmittedBy
+// GetChangedBy returns the value of ChangedBy.
+func (s *ExperimentStatusHistory) GetChangedBy() OptUUID {
+	return s.ChangedBy
 }
 
-// GetReviewers returns the value of Reviewers.
-func (s *ExperimentSubmitted) GetReviewers() []string {
-	return s.Reviewers
+// GetReason returns the value of Reason.
+func (s *ExperimentStatusHistory) GetReason() OptNilString {
+	return s.Reason
 }
 
-// GetApprovalThreshold returns the value of ApprovalThreshold.
-func (s *ExperimentSubmitted) GetApprovalThreshold() OptInt {
-	return s.ApprovalThreshold
-}
-
-// GetApprovalsCount returns the value of ApprovalsCount.
-func (s *ExperimentSubmitted) GetApprovalsCount() OptInt {
-	return s.ApprovalsCount
+// GetChangedAt returns the value of ChangedAt.
+func (s *ExperimentStatusHistory) GetChangedAt() OptDateTime {
+	return s.ChangedAt
 }
 
 // SetID sets the value of ID.
-func (s *ExperimentSubmitted) SetID(val OptString) {
+func (s *ExperimentStatusHistory) SetID(val OptUUID) {
 	s.ID = val
 }
 
-// SetStatus sets the value of Status.
-func (s *ExperimentSubmitted) SetStatus(val OptExperimentSubmittedStatus) {
-	s.Status = val
+// SetFromStatus sets the value of FromStatus.
+func (s *ExperimentStatusHistory) SetFromStatus(val OptExperimentStatus) {
+	s.FromStatus = val
 }
 
-// SetSubmittedAt sets the value of SubmittedAt.
-func (s *ExperimentSubmitted) SetSubmittedAt(val OptDateTime) {
-	s.SubmittedAt = val
+// SetToStatus sets the value of ToStatus.
+func (s *ExperimentStatusHistory) SetToStatus(val OptExperimentStatus) {
+	s.ToStatus = val
 }
 
-// SetSubmittedBy sets the value of SubmittedBy.
-func (s *ExperimentSubmitted) SetSubmittedBy(val OptString) {
-	s.SubmittedBy = val
+// SetChangedBy sets the value of ChangedBy.
+func (s *ExperimentStatusHistory) SetChangedBy(val OptUUID) {
+	s.ChangedBy = val
 }
 
-// SetReviewers sets the value of Reviewers.
-func (s *ExperimentSubmitted) SetReviewers(val []string) {
-	s.Reviewers = val
+// SetReason sets the value of Reason.
+func (s *ExperimentStatusHistory) SetReason(val OptNilString) {
+	s.Reason = val
 }
 
-// SetApprovalThreshold sets the value of ApprovalThreshold.
-func (s *ExperimentSubmitted) SetApprovalThreshold(val OptInt) {
-	s.ApprovalThreshold = val
-}
-
-// SetApprovalsCount sets the value of ApprovalsCount.
-func (s *ExperimentSubmitted) SetApprovalsCount(val OptInt) {
-	s.ApprovalsCount = val
-}
-
-func (*ExperimentSubmitted) submitExperimentRes() {}
-
-type ExperimentSubmittedStatus string
-
-const (
-	ExperimentSubmittedStatusPendingReview ExperimentSubmittedStatus = "pending_review"
-)
-
-// AllValues returns all ExperimentSubmittedStatus values.
-func (ExperimentSubmittedStatus) AllValues() []ExperimentSubmittedStatus {
-	return []ExperimentSubmittedStatus{
-		ExperimentSubmittedStatusPendingReview,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ExperimentSubmittedStatus) MarshalText() ([]byte, error) {
-	switch s {
-	case ExperimentSubmittedStatusPendingReview:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ExperimentSubmittedStatus) UnmarshalText(data []byte) error {
-	switch ExperimentSubmittedStatus(data) {
-	case ExperimentSubmittedStatusPendingReview:
-		*s = ExperimentSubmittedStatusPendingReview
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
+// SetChangedAt sets the value of ChangedAt.
+func (s *ExperimentStatusHistory) SetChangedAt(val OptDateTime) {
+	s.ChangedAt = val
 }
 
 // Ref: #/components/schemas/FeatureFlag
 type FeatureFlag struct {
-	ID           OptString                  `json:"id"`
-	Key          OptString                  `json:"key"`
-	Name         OptString                  `json:"name"`
-	Description  OptString                  `json:"description"`
-	ValueType    OptString                  `json:"value_type"`
-	DefaultValue OptFeatureFlagDefaultValue `json:"default_value"`
-	OwnerTeam    OptString                  `json:"owner_team"`
-	Tags         []string                   `json:"tags"`
-	CreatedAt    OptDateTime                `json:"created_at"`
-	UpdatedAt    OptDateTime                `json:"updated_at"`
-	Status       OptFeatureFlagStatus       `json:"status"`
+	ID           uuid.UUID               `json:"id"`
+	Key          string                  `json:"key"`
+	Name         string                  `json:"name"`
+	Description  OptString               `json:"description"`
+	ValueType    string                  `json:"value_type"`
+	DefaultValue FeatureFlagDefaultValue `json:"default_value"`
+	OwnerTeam    OptString               `json:"owner_team"`
+	Tags         []string                `json:"tags"`
+	CreatedAt    time.Time               `json:"created_at"`
+	UpdatedAt    time.Time               `json:"updated_at"`
+	Status       FeatureFlagStatus       `json:"status"`
 }
 
 // GetID returns the value of ID.
-func (s *FeatureFlag) GetID() OptString {
+func (s *FeatureFlag) GetID() uuid.UUID {
 	return s.ID
 }
 
 // GetKey returns the value of Key.
-func (s *FeatureFlag) GetKey() OptString {
+func (s *FeatureFlag) GetKey() string {
 	return s.Key
 }
 
 // GetName returns the value of Name.
-func (s *FeatureFlag) GetName() OptString {
+func (s *FeatureFlag) GetName() string {
 	return s.Name
 }
 
@@ -3960,12 +3463,12 @@ func (s *FeatureFlag) GetDescription() OptString {
 }
 
 // GetValueType returns the value of ValueType.
-func (s *FeatureFlag) GetValueType() OptString {
+func (s *FeatureFlag) GetValueType() string {
 	return s.ValueType
 }
 
 // GetDefaultValue returns the value of DefaultValue.
-func (s *FeatureFlag) GetDefaultValue() OptFeatureFlagDefaultValue {
+func (s *FeatureFlag) GetDefaultValue() FeatureFlagDefaultValue {
 	return s.DefaultValue
 }
 
@@ -3980,32 +3483,32 @@ func (s *FeatureFlag) GetTags() []string {
 }
 
 // GetCreatedAt returns the value of CreatedAt.
-func (s *FeatureFlag) GetCreatedAt() OptDateTime {
+func (s *FeatureFlag) GetCreatedAt() time.Time {
 	return s.CreatedAt
 }
 
 // GetUpdatedAt returns the value of UpdatedAt.
-func (s *FeatureFlag) GetUpdatedAt() OptDateTime {
+func (s *FeatureFlag) GetUpdatedAt() time.Time {
 	return s.UpdatedAt
 }
 
 // GetStatus returns the value of Status.
-func (s *FeatureFlag) GetStatus() OptFeatureFlagStatus {
+func (s *FeatureFlag) GetStatus() FeatureFlagStatus {
 	return s.Status
 }
 
 // SetID sets the value of ID.
-func (s *FeatureFlag) SetID(val OptString) {
+func (s *FeatureFlag) SetID(val uuid.UUID) {
 	s.ID = val
 }
 
 // SetKey sets the value of Key.
-func (s *FeatureFlag) SetKey(val OptString) {
+func (s *FeatureFlag) SetKey(val string) {
 	s.Key = val
 }
 
 // SetName sets the value of Name.
-func (s *FeatureFlag) SetName(val OptString) {
+func (s *FeatureFlag) SetName(val string) {
 	s.Name = val
 }
 
@@ -4015,12 +3518,12 @@ func (s *FeatureFlag) SetDescription(val OptString) {
 }
 
 // SetValueType sets the value of ValueType.
-func (s *FeatureFlag) SetValueType(val OptString) {
+func (s *FeatureFlag) SetValueType(val string) {
 	s.ValueType = val
 }
 
 // SetDefaultValue sets the value of DefaultValue.
-func (s *FeatureFlag) SetDefaultValue(val OptFeatureFlagDefaultValue) {
+func (s *FeatureFlag) SetDefaultValue(val FeatureFlagDefaultValue) {
 	s.DefaultValue = val
 }
 
@@ -4035,17 +3538,17 @@ func (s *FeatureFlag) SetTags(val []string) {
 }
 
 // SetCreatedAt sets the value of CreatedAt.
-func (s *FeatureFlag) SetCreatedAt(val OptDateTime) {
+func (s *FeatureFlag) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
 // SetUpdatedAt sets the value of UpdatedAt.
-func (s *FeatureFlag) SetUpdatedAt(val OptDateTime) {
+func (s *FeatureFlag) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
 // SetStatus sets the value of Status.
-func (s *FeatureFlag) SetStatus(val OptFeatureFlagStatus) {
+func (s *FeatureFlag) SetStatus(val FeatureFlagStatus) {
 	s.Status = val
 }
 
@@ -4135,7 +3638,7 @@ func (s *FeatureFlagDefaultValue) SetBool(v bool) {
 }
 
 // GetBool returns bool and true boolean if FeatureFlagDefaultValue is bool.
-func (s FeatureFlagDefaultValue) GetBool() (v bool, ok bool) {
+func (s FeatureFlagDefaultValue) GetBool() (v, ok bool) {
 	if !s.IsBool() {
 		return v, false
 	}
@@ -4175,32 +3678,32 @@ type FeatureFlagDefaultValue3 struct{}
 // Merged schema.
 // Ref: #/components/schemas/FeatureFlagDetails
 type FeatureFlagDetails struct {
-	ID                OptString                                 `json:"id"`
-	Key               OptString                                 `json:"key"`
-	Name              OptString                                 `json:"name"`
-	Description       OptString                                 `json:"description"`
-	ValueType         OptString                                 `json:"value_type"`
-	DefaultValue      OptFeatureFlagDetailsDefaultValue         `json:"default_value"`
-	OwnerTeam         OptString                                 `json:"owner_team"`
-	Tags              []string                                  `json:"tags"`
-	CreatedAt         OptDateTime                               `json:"created_at"`
-	UpdatedAt         OptDateTime                               `json:"updated_at"`
-	Status            OptFeatureFlagDetailsStatus               `json:"status"`
-	ActiveExperiments []FeatureFlagDetailsActiveExperimentsItem `json:"active_experiments"`
+	ID               uuid.UUID                      `json:"id"`
+	Key              string                         `json:"key"`
+	Name             string                         `json:"name"`
+	Description      OptString                      `json:"description"`
+	ValueType        string                         `json:"value_type"`
+	DefaultValue     FeatureFlagDetailsDefaultValue `json:"default_value"`
+	OwnerTeam        OptString                      `json:"owner_team"`
+	Tags             []string                       `json:"tags"`
+	CreatedAt        time.Time                      `json:"created_at"`
+	UpdatedAt        time.Time                      `json:"updated_at"`
+	Status           FeatureFlagDetailsStatus       `json:"status"`
+	ActiveExperiment string                         `json:"active_experiment"`
 }
 
 // GetID returns the value of ID.
-func (s *FeatureFlagDetails) GetID() OptString {
+func (s *FeatureFlagDetails) GetID() uuid.UUID {
 	return s.ID
 }
 
 // GetKey returns the value of Key.
-func (s *FeatureFlagDetails) GetKey() OptString {
+func (s *FeatureFlagDetails) GetKey() string {
 	return s.Key
 }
 
 // GetName returns the value of Name.
-func (s *FeatureFlagDetails) GetName() OptString {
+func (s *FeatureFlagDetails) GetName() string {
 	return s.Name
 }
 
@@ -4210,12 +3713,12 @@ func (s *FeatureFlagDetails) GetDescription() OptString {
 }
 
 // GetValueType returns the value of ValueType.
-func (s *FeatureFlagDetails) GetValueType() OptString {
+func (s *FeatureFlagDetails) GetValueType() string {
 	return s.ValueType
 }
 
 // GetDefaultValue returns the value of DefaultValue.
-func (s *FeatureFlagDetails) GetDefaultValue() OptFeatureFlagDetailsDefaultValue {
+func (s *FeatureFlagDetails) GetDefaultValue() FeatureFlagDetailsDefaultValue {
 	return s.DefaultValue
 }
 
@@ -4230,37 +3733,37 @@ func (s *FeatureFlagDetails) GetTags() []string {
 }
 
 // GetCreatedAt returns the value of CreatedAt.
-func (s *FeatureFlagDetails) GetCreatedAt() OptDateTime {
+func (s *FeatureFlagDetails) GetCreatedAt() time.Time {
 	return s.CreatedAt
 }
 
 // GetUpdatedAt returns the value of UpdatedAt.
-func (s *FeatureFlagDetails) GetUpdatedAt() OptDateTime {
+func (s *FeatureFlagDetails) GetUpdatedAt() time.Time {
 	return s.UpdatedAt
 }
 
 // GetStatus returns the value of Status.
-func (s *FeatureFlagDetails) GetStatus() OptFeatureFlagDetailsStatus {
+func (s *FeatureFlagDetails) GetStatus() FeatureFlagDetailsStatus {
 	return s.Status
 }
 
-// GetActiveExperiments returns the value of ActiveExperiments.
-func (s *FeatureFlagDetails) GetActiveExperiments() []FeatureFlagDetailsActiveExperimentsItem {
-	return s.ActiveExperiments
+// GetActiveExperiment returns the value of ActiveExperiment.
+func (s *FeatureFlagDetails) GetActiveExperiment() string {
+	return s.ActiveExperiment
 }
 
 // SetID sets the value of ID.
-func (s *FeatureFlagDetails) SetID(val OptString) {
+func (s *FeatureFlagDetails) SetID(val uuid.UUID) {
 	s.ID = val
 }
 
 // SetKey sets the value of Key.
-func (s *FeatureFlagDetails) SetKey(val OptString) {
+func (s *FeatureFlagDetails) SetKey(val string) {
 	s.Key = val
 }
 
 // SetName sets the value of Name.
-func (s *FeatureFlagDetails) SetName(val OptString) {
+func (s *FeatureFlagDetails) SetName(val string) {
 	s.Name = val
 }
 
@@ -4270,12 +3773,12 @@ func (s *FeatureFlagDetails) SetDescription(val OptString) {
 }
 
 // SetValueType sets the value of ValueType.
-func (s *FeatureFlagDetails) SetValueType(val OptString) {
+func (s *FeatureFlagDetails) SetValueType(val string) {
 	s.ValueType = val
 }
 
 // SetDefaultValue sets the value of DefaultValue.
-func (s *FeatureFlagDetails) SetDefaultValue(val OptFeatureFlagDetailsDefaultValue) {
+func (s *FeatureFlagDetails) SetDefaultValue(val FeatureFlagDetailsDefaultValue) {
 	s.DefaultValue = val
 }
 
@@ -4290,51 +3793,26 @@ func (s *FeatureFlagDetails) SetTags(val []string) {
 }
 
 // SetCreatedAt sets the value of CreatedAt.
-func (s *FeatureFlagDetails) SetCreatedAt(val OptDateTime) {
+func (s *FeatureFlagDetails) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
 }
 
 // SetUpdatedAt sets the value of UpdatedAt.
-func (s *FeatureFlagDetails) SetUpdatedAt(val OptDateTime) {
+func (s *FeatureFlagDetails) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
 // SetStatus sets the value of Status.
-func (s *FeatureFlagDetails) SetStatus(val OptFeatureFlagDetailsStatus) {
+func (s *FeatureFlagDetails) SetStatus(val FeatureFlagDetailsStatus) {
 	s.Status = val
 }
 
-// SetActiveExperiments sets the value of ActiveExperiments.
-func (s *FeatureFlagDetails) SetActiveExperiments(val []FeatureFlagDetailsActiveExperimentsItem) {
-	s.ActiveExperiments = val
+// SetActiveExperiment sets the value of ActiveExperiment.
+func (s *FeatureFlagDetails) SetActiveExperiment(val string) {
+	s.ActiveExperiment = val
 }
 
 func (*FeatureFlagDetails) getFeatureRes() {}
-
-type FeatureFlagDetailsActiveExperimentsItem struct {
-	ExperimentID   OptString `json:"experiment_id"`
-	ExperimentName OptString `json:"experiment_name"`
-}
-
-// GetExperimentID returns the value of ExperimentID.
-func (s *FeatureFlagDetailsActiveExperimentsItem) GetExperimentID() OptString {
-	return s.ExperimentID
-}
-
-// GetExperimentName returns the value of ExperimentName.
-func (s *FeatureFlagDetailsActiveExperimentsItem) GetExperimentName() OptString {
-	return s.ExperimentName
-}
-
-// SetExperimentID sets the value of ExperimentID.
-func (s *FeatureFlagDetailsActiveExperimentsItem) SetExperimentID(val OptString) {
-	s.ExperimentID = val
-}
-
-// SetExperimentName sets the value of ExperimentName.
-func (s *FeatureFlagDetailsActiveExperimentsItem) SetExperimentName(val OptString) {
-	s.ExperimentName = val
-}
 
 // FeatureFlagDetailsDefaultValue represents sum type.
 type FeatureFlagDetailsDefaultValue struct {
@@ -4425,7 +3903,7 @@ func (s *FeatureFlagDetailsDefaultValue) SetBool(v bool) {
 }
 
 // GetBool returns bool and true boolean if FeatureFlagDetailsDefaultValue is bool.
-func (s FeatureFlagDetailsDefaultValue) GetBool() (v bool, ok bool) {
+func (s FeatureFlagDetailsDefaultValue) GetBool() (v, ok bool) {
 	if !s.IsBool() {
 		return v, false
 	}
@@ -4506,9 +3984,9 @@ func (s *FeatureFlagDetailsStatus) UnmarshalText(data []byte) error {
 // Ref: #/components/schemas/FeatureFlagList
 type FeatureFlagList struct {
 	Data  []FeatureFlag `json:"data"`
-	Page  OptInt        `json:"page"`
-	Limit OptInt        `json:"limit"`
-	Total OptInt        `json:"total"`
+	Page  int           `json:"page"`
+	Limit int           `json:"limit"`
+	Total int           `json:"total"`
 }
 
 // GetData returns the value of Data.
@@ -4517,17 +3995,17 @@ func (s *FeatureFlagList) GetData() []FeatureFlag {
 }
 
 // GetPage returns the value of Page.
-func (s *FeatureFlagList) GetPage() OptInt {
+func (s *FeatureFlagList) GetPage() int {
 	return s.Page
 }
 
 // GetLimit returns the value of Limit.
-func (s *FeatureFlagList) GetLimit() OptInt {
+func (s *FeatureFlagList) GetLimit() int {
 	return s.Limit
 }
 
 // GetTotal returns the value of Total.
-func (s *FeatureFlagList) GetTotal() OptInt {
+func (s *FeatureFlagList) GetTotal() int {
 	return s.Total
 }
 
@@ -4537,19 +4015,21 @@ func (s *FeatureFlagList) SetData(val []FeatureFlag) {
 }
 
 // SetPage sets the value of Page.
-func (s *FeatureFlagList) SetPage(val OptInt) {
+func (s *FeatureFlagList) SetPage(val int) {
 	s.Page = val
 }
 
 // SetLimit sets the value of Limit.
-func (s *FeatureFlagList) SetLimit(val OptInt) {
+func (s *FeatureFlagList) SetLimit(val int) {
 	s.Limit = val
 }
 
 // SetTotal sets the value of Total.
-func (s *FeatureFlagList) SetTotal(val OptInt) {
+func (s *FeatureFlagList) SetTotal(val int) {
 	s.Total = val
 }
+
+func (*FeatureFlagList) listFeaturesRes() {}
 
 type FeatureFlagStatus string
 
@@ -4592,18 +4072,117 @@ func (s *FeatureFlagStatus) UnmarshalText(data []byte) error {
 	}
 }
 
-type GetMetricsOK struct {
-	Data io.Reader
+type Forbidden struct {
+	Error        string    `json:"error"`
+	Message      string    `json:"message"`
+	RequiredRole OptString `json:"required_role"`
 }
 
-// Read reads data from the Data reader.
-//
-// Kept to satisfy the io.Reader interface.
-func (s GetMetricsOK) Read(p []byte) (n int, err error) {
-	if s.Data == nil {
-		return 0, io.EOF
+// GetError returns the value of Error.
+func (s *Forbidden) GetError() string {
+	return s.Error
+}
+
+// GetMessage returns the value of Message.
+func (s *Forbidden) GetMessage() string {
+	return s.Message
+}
+
+// GetRequiredRole returns the value of RequiredRole.
+func (s *Forbidden) GetRequiredRole() OptString {
+	return s.RequiredRole
+}
+
+// SetError sets the value of Error.
+func (s *Forbidden) SetError(val string) {
+	s.Error = val
+}
+
+// SetMessage sets the value of Message.
+func (s *Forbidden) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetRequiredRole sets the value of RequiredRole.
+func (s *Forbidden) SetRequiredRole(val OptString) {
+	s.RequiredRole = val
+}
+
+func (*Forbidden) approveExperimentRes()    {}
+func (*Forbidden) archiveFeatureRes()       {}
+func (*Forbidden) archiveMetricRes()        {}
+func (*Forbidden) changeUserRoleRes()       {}
+func (*Forbidden) concludeExperimentRes()   {}
+func (*Forbidden) createExperimentRes()     {}
+func (*Forbidden) createFeatureRes()        {}
+func (*Forbidden) createMetricRes()         {}
+func (*Forbidden) createUserRes()           {}
+func (*Forbidden) deleteUserRes()           {}
+func (*Forbidden) eventLibraryIDDeleteRes() {}
+func (*Forbidden) eventLibraryPostRes()     {}
+func (*Forbidden) getApproverGroupRes()     {}
+func (*Forbidden) getAuditLogRes()          {}
+func (*Forbidden) getUserRes()              {}
+func (*Forbidden) listUsersRes()            {}
+func (*Forbidden) pauseExperimentRes()      {}
+func (*Forbidden) rejectExperimentRes()     {}
+func (*Forbidden) reopenExperimentRes()     {}
+func (*Forbidden) requestChangesRes()       {}
+func (*Forbidden) resumeExperimentRes()     {}
+func (*Forbidden) setApproverGroupRes()     {}
+func (*Forbidden) startExperimentRes()      {}
+func (*Forbidden) stopExperimentRes()       {}
+func (*Forbidden) submitExperimentRes()     {}
+func (*Forbidden) updateExperimentRes()     {}
+func (*Forbidden) updateFeatureRes()        {}
+func (*Forbidden) updateMetricRes()         {}
+
+type GetExperimentTimelineGranularity string
+
+const (
+	GetExperimentTimelineGranularityHour GetExperimentTimelineGranularity = "hour"
+	GetExperimentTimelineGranularityDay  GetExperimentTimelineGranularity = "day"
+	GetExperimentTimelineGranularityWeek GetExperimentTimelineGranularity = "week"
+)
+
+// AllValues returns all GetExperimentTimelineGranularity values.
+func (GetExperimentTimelineGranularity) AllValues() []GetExperimentTimelineGranularity {
+	return []GetExperimentTimelineGranularity{
+		GetExperimentTimelineGranularityHour,
+		GetExperimentTimelineGranularityDay,
+		GetExperimentTimelineGranularityWeek,
 	}
-	return s.Data.Read(p)
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetExperimentTimelineGranularity) MarshalText() ([]byte, error) {
+	switch s {
+	case GetExperimentTimelineGranularityHour:
+		return []byte(s), nil
+	case GetExperimentTimelineGranularityDay:
+		return []byte(s), nil
+	case GetExperimentTimelineGranularityWeek:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetExperimentTimelineGranularity) UnmarshalText(data []byte) error {
+	switch GetExperimentTimelineGranularity(data) {
+	case GetExperimentTimelineGranularityHour:
+		*s = GetExperimentTimelineGranularityHour
+		return nil
+	case GetExperimentTimelineGranularityDay:
+		*s = GetExperimentTimelineGranularityDay
+		return nil
+	case GetExperimentTimelineGranularityWeek:
+		*s = GetExperimentTimelineGranularityWeek
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Ref: #/components/schemas/GuardrailStatus
@@ -4902,184 +4481,189 @@ func (s *ListFeaturesStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/LoginRequest
+type LoginRequest struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+// GetUsername returns the value of Username.
+func (s *LoginRequest) GetUsername() string {
+	return s.Username
+}
+
+// GetPassword returns the value of Password.
+func (s *LoginRequest) GetPassword() string {
+	return s.Password
+}
+
+// SetUsername sets the value of Username.
+func (s *LoginRequest) SetUsername(val string) {
+	s.Username = val
+}
+
+// SetPassword sets the value of Password.
+func (s *LoginRequest) SetPassword(val string) {
+	s.Password = val
+}
+
+// Ref: #/components/schemas/LoginResponse
+type LoginResponse struct {
+	// JWT access token (1 hour TTL).
+	AccessToken string `json:"access_token"`
+}
+
+// GetAccessToken returns the value of AccessToken.
+func (s *LoginResponse) GetAccessToken() string {
+	return s.AccessToken
+}
+
+// SetAccessToken sets the value of AccessToken.
+func (s *LoginResponse) SetAccessToken(val string) {
+	s.AccessToken = val
+}
+
+func (*LoginResponse) loginRes() {}
+
 // Ref: #/components/schemas/Metric
 type Metric struct {
-	ID         OptString          `json:"id"`
-	Key        OptString          `json:"key"`
-	Name       OptString          `json:"name"`
-	MetricType OptMetricType      `json:"metric_type"`
-	EventName  OptString          `json:"event_name"`
-	Direction  OptMetricDirection `json:"direction"`
-	CreatedAt  OptDateTime        `json:"created_at"`
+	ID          uuid.UUID       `json:"id"`
+	Key         string          `json:"key"`
+	Name        string          `json:"name"`
+	Description OptNilString    `json:"description"`
+	MetricType  MetricType      `json:"metric_type"`
+	EventName   string          `json:"event_name"`
+	PropertyID  OptUUID         `json:"property_id"`
+	ValueField  OptString       `json:"value_field"`
+	Direction   MetricDirection `json:"direction"`
+	Status      MetricStatus    `json:"status"`
+	CreatedAt   time.Time       `json:"created_at"`
+	UpdatedAt   time.Time       `json:"updated_at"`
 }
 
 // GetID returns the value of ID.
-func (s *Metric) GetID() OptString {
+func (s *Metric) GetID() uuid.UUID {
 	return s.ID
 }
 
 // GetKey returns the value of Key.
-func (s *Metric) GetKey() OptString {
+func (s *Metric) GetKey() string {
 	return s.Key
 }
 
 // GetName returns the value of Name.
-func (s *Metric) GetName() OptString {
+func (s *Metric) GetName() string {
 	return s.Name
 }
 
+// GetDescription returns the value of Description.
+func (s *Metric) GetDescription() OptNilString {
+	return s.Description
+}
+
 // GetMetricType returns the value of MetricType.
-func (s *Metric) GetMetricType() OptMetricType {
+func (s *Metric) GetMetricType() MetricType {
 	return s.MetricType
 }
 
 // GetEventName returns the value of EventName.
-func (s *Metric) GetEventName() OptString {
+func (s *Metric) GetEventName() string {
 	return s.EventName
 }
 
+// GetPropertyID returns the value of PropertyID.
+func (s *Metric) GetPropertyID() OptUUID {
+	return s.PropertyID
+}
+
+// GetValueField returns the value of ValueField.
+func (s *Metric) GetValueField() OptString {
+	return s.ValueField
+}
+
 // GetDirection returns the value of Direction.
-func (s *Metric) GetDirection() OptMetricDirection {
+func (s *Metric) GetDirection() MetricDirection {
 	return s.Direction
 }
 
+// GetStatus returns the value of Status.
+func (s *Metric) GetStatus() MetricStatus {
+	return s.Status
+}
+
 // GetCreatedAt returns the value of CreatedAt.
-func (s *Metric) GetCreatedAt() OptDateTime {
+func (s *Metric) GetCreatedAt() time.Time {
 	return s.CreatedAt
 }
 
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *Metric) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
 // SetID sets the value of ID.
-func (s *Metric) SetID(val OptString) {
+func (s *Metric) SetID(val uuid.UUID) {
 	s.ID = val
 }
 
 // SetKey sets the value of Key.
-func (s *Metric) SetKey(val OptString) {
+func (s *Metric) SetKey(val string) {
 	s.Key = val
 }
 
 // SetName sets the value of Name.
-func (s *Metric) SetName(val OptString) {
+func (s *Metric) SetName(val string) {
 	s.Name = val
 }
 
+// SetDescription sets the value of Description.
+func (s *Metric) SetDescription(val OptNilString) {
+	s.Description = val
+}
+
 // SetMetricType sets the value of MetricType.
-func (s *Metric) SetMetricType(val OptMetricType) {
+func (s *Metric) SetMetricType(val MetricType) {
 	s.MetricType = val
 }
 
 // SetEventName sets the value of EventName.
-func (s *Metric) SetEventName(val OptString) {
+func (s *Metric) SetEventName(val string) {
 	s.EventName = val
 }
 
+// SetPropertyID sets the value of PropertyID.
+func (s *Metric) SetPropertyID(val OptUUID) {
+	s.PropertyID = val
+}
+
+// SetValueField sets the value of ValueField.
+func (s *Metric) SetValueField(val OptString) {
+	s.ValueField = val
+}
+
 // SetDirection sets the value of Direction.
-func (s *Metric) SetDirection(val OptMetricDirection) {
+func (s *Metric) SetDirection(val MetricDirection) {
 	s.Direction = val
 }
 
+// SetStatus sets the value of Status.
+func (s *Metric) SetStatus(val MetricStatus) {
+	s.Status = val
+}
+
 // SetCreatedAt sets the value of CreatedAt.
-func (s *Metric) SetCreatedAt(val OptDateTime) {
+func (s *Metric) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *Metric) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
 }
 
 func (*Metric) createMetricRes() {}
+func (*Metric) getMetricRes()    {}
 func (*Metric) updateMetricRes() {}
-
-// Merged schema.
-// Ref: #/components/schemas/MetricDetails
-type MetricDetails struct {
-	ID               OptString          `json:"id"`
-	Key              OptString          `json:"key"`
-	Name             OptString          `json:"name"`
-	MetricType       OptMetricType      `json:"metric_type"`
-	EventName        OptString          `json:"event_name"`
-	Direction        OptMetricDirection `json:"direction"`
-	CreatedAt        OptDateTime        `json:"created_at"`
-	ExperimentsUsing OptInt             `json:"experiments_using"`
-}
-
-// GetID returns the value of ID.
-func (s *MetricDetails) GetID() OptString {
-	return s.ID
-}
-
-// GetKey returns the value of Key.
-func (s *MetricDetails) GetKey() OptString {
-	return s.Key
-}
-
-// GetName returns the value of Name.
-func (s *MetricDetails) GetName() OptString {
-	return s.Name
-}
-
-// GetMetricType returns the value of MetricType.
-func (s *MetricDetails) GetMetricType() OptMetricType {
-	return s.MetricType
-}
-
-// GetEventName returns the value of EventName.
-func (s *MetricDetails) GetEventName() OptString {
-	return s.EventName
-}
-
-// GetDirection returns the value of Direction.
-func (s *MetricDetails) GetDirection() OptMetricDirection {
-	return s.Direction
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *MetricDetails) GetCreatedAt() OptDateTime {
-	return s.CreatedAt
-}
-
-// GetExperimentsUsing returns the value of ExperimentsUsing.
-func (s *MetricDetails) GetExperimentsUsing() OptInt {
-	return s.ExperimentsUsing
-}
-
-// SetID sets the value of ID.
-func (s *MetricDetails) SetID(val OptString) {
-	s.ID = val
-}
-
-// SetKey sets the value of Key.
-func (s *MetricDetails) SetKey(val OptString) {
-	s.Key = val
-}
-
-// SetName sets the value of Name.
-func (s *MetricDetails) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetMetricType sets the value of MetricType.
-func (s *MetricDetails) SetMetricType(val OptMetricType) {
-	s.MetricType = val
-}
-
-// SetEventName sets the value of EventName.
-func (s *MetricDetails) SetEventName(val OptString) {
-	s.EventName = val
-}
-
-// SetDirection sets the value of Direction.
-func (s *MetricDetails) SetDirection(val OptMetricDirection) {
-	s.Direction = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *MetricDetails) SetCreatedAt(val OptDateTime) {
-	s.CreatedAt = val
-}
-
-// SetExperimentsUsing sets the value of ExperimentsUsing.
-func (s *MetricDetails) SetExperimentsUsing(val OptInt) {
-	s.ExperimentsUsing = val
-}
-
-func (*MetricDetails) getMetricRes() {}
 
 // Ref: #/components/schemas/MetricDirection
 type MetricDirection string
@@ -5125,7 +4709,10 @@ func (s *MetricDirection) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/MetricList
 type MetricList struct {
-	Data []Metric `json:"data"`
+	Data  []Metric `json:"data"`
+	Page  int      `json:"page"`
+	Limit int      `json:"limit"`
+	Total int      `json:"total"`
 }
 
 // GetData returns the value of Data.
@@ -5133,10 +4720,42 @@ func (s *MetricList) GetData() []Metric {
 	return s.Data
 }
 
+// GetPage returns the value of Page.
+func (s *MetricList) GetPage() int {
+	return s.Page
+}
+
+// GetLimit returns the value of Limit.
+func (s *MetricList) GetLimit() int {
+	return s.Limit
+}
+
+// GetTotal returns the value of Total.
+func (s *MetricList) GetTotal() int {
+	return s.Total
+}
+
 // SetData sets the value of Data.
 func (s *MetricList) SetData(val []Metric) {
 	s.Data = val
 }
+
+// SetPage sets the value of Page.
+func (s *MetricList) SetPage(val int) {
+	s.Page = val
+}
+
+// SetLimit sets the value of Limit.
+func (s *MetricList) SetLimit(val int) {
+	s.Limit = val
+}
+
+// SetTotal sets the value of Total.
+func (s *MetricList) SetTotal(val int) {
+	s.Total = val
+}
+
+func (*MetricList) listMetricsRes() {}
 
 // Ref: #/components/schemas/MetricResult
 type MetricResult struct {
@@ -5244,6 +4863,48 @@ func (s *MetricResultResultsItem) SetIsSignificant(val OptBool) {
 	s.IsSignificant = val
 }
 
+// Ref: #/components/schemas/MetricStatus
+type MetricStatus string
+
+const (
+	MetricStatusActive   MetricStatus = "active"
+	MetricStatusArchived MetricStatus = "archived"
+)
+
+// AllValues returns all MetricStatus values.
+func (MetricStatus) AllValues() []MetricStatus {
+	return []MetricStatus{
+		MetricStatusActive,
+		MetricStatusArchived,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s MetricStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case MetricStatusActive:
+		return []byte(s), nil
+	case MetricStatusArchived:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *MetricStatus) UnmarshalText(data []byte) error {
+	switch MetricStatus(data) {
+	case MetricStatusActive:
+		*s = MetricStatusActive
+		return nil
+	case MetricStatusArchived:
+		*s = MetricStatusArchived
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/MetricType
 type MetricType string
 
@@ -5253,6 +4914,7 @@ const (
 	MetricTypeAvgValue       MetricType = "avg_value"
 	MetricTypeSumValue       MetricType = "sum_value"
 	MetricTypeErrorRate      MetricType = "error_rate"
+	MetricTypeP95Value       MetricType = "p95_value"
 )
 
 // AllValues returns all MetricType values.
@@ -5263,6 +4925,7 @@ func (MetricType) AllValues() []MetricType {
 		MetricTypeAvgValue,
 		MetricTypeSumValue,
 		MetricTypeErrorRate,
+		MetricTypeP95Value,
 	}
 }
 
@@ -5278,6 +4941,8 @@ func (s MetricType) MarshalText() ([]byte, error) {
 	case MetricTypeSumValue:
 		return []byte(s), nil
 	case MetricTypeErrorRate:
+		return []byte(s), nil
+	case MetricTypeP95Value:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -5302,6 +4967,9 @@ func (s *MetricType) UnmarshalText(data []byte) error {
 	case MetricTypeErrorRate:
 		*s = MetricTypeErrorRate
 		return nil
+	case MetricTypeP95Value:
+		*s = MetricTypeP95Value
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
@@ -5309,34 +4977,41 @@ func (s *MetricType) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/NotFoundError
 type NotFoundError struct {
-	Error   OptString `json:"error"`
-	Message OptString `json:"message"`
+	Error   string `json:"error"`
+	Message string `json:"message"`
 }
 
 // GetError returns the value of Error.
-func (s *NotFoundError) GetError() OptString {
+func (s *NotFoundError) GetError() string {
 	return s.Error
 }
 
 // GetMessage returns the value of Message.
-func (s *NotFoundError) GetMessage() OptString {
+func (s *NotFoundError) GetMessage() string {
 	return s.Message
 }
 
 // SetError sets the value of Error.
-func (s *NotFoundError) SetError(val OptString) {
+func (s *NotFoundError) SetError(val string) {
 	s.Error = val
 }
 
 // SetMessage sets the value of Message.
-func (s *NotFoundError) SetMessage(val OptString) {
+func (s *NotFoundError) SetMessage(val string) {
 	s.Message = val
 }
 
 func (*NotFoundError) approveExperimentRes()     {}
 func (*NotFoundError) archiveFeatureRes()        {}
+func (*NotFoundError) archiveMetricRes()         {}
+func (*NotFoundError) changeUserRoleRes()        {}
 func (*NotFoundError) concludeExperimentRes()    {}
+func (*NotFoundError) decideRes()                {}
+func (*NotFoundError) deleteUserRes()            {}
+func (*NotFoundError) eventLibraryIDDeleteRes()  {}
+func (*NotFoundError) eventLibraryIDGetRes()     {}
 func (*NotFoundError) getApprovalStatusRes()     {}
+func (*NotFoundError) getApproverGroupRes()      {}
 func (*NotFoundError) getAttributionDetailsRes() {}
 func (*NotFoundError) getExperimentReportRes()   {}
 func (*NotFoundError) getExperimentRes()         {}
@@ -5344,62 +5019,19 @@ func (*NotFoundError) getExperimentTimelineRes() {}
 func (*NotFoundError) getFeatureRes()            {}
 func (*NotFoundError) getGuardrailStatusRes()    {}
 func (*NotFoundError) getMetricRes()             {}
+func (*NotFoundError) getUserRes()               {}
 func (*NotFoundError) pauseExperimentRes()       {}
 func (*NotFoundError) rejectExperimentRes()      {}
+func (*NotFoundError) reopenExperimentRes()      {}
 func (*NotFoundError) requestChangesRes()        {}
 func (*NotFoundError) resumeExperimentRes()      {}
+func (*NotFoundError) setApproverGroupRes()      {}
 func (*NotFoundError) startExperimentRes()       {}
 func (*NotFoundError) stopExperimentRes()        {}
 func (*NotFoundError) submitExperimentRes()      {}
 func (*NotFoundError) updateExperimentRes()      {}
 func (*NotFoundError) updateFeatureRes()         {}
 func (*NotFoundError) updateMetricRes()          {}
-
-// NewOptApprovalStatusDetailsReviewersItemStatus returns new OptApprovalStatusDetailsReviewersItemStatus with value set to v.
-func NewOptApprovalStatusDetailsReviewersItemStatus(v ApprovalStatusDetailsReviewersItemStatus) OptApprovalStatusDetailsReviewersItemStatus {
-	return OptApprovalStatusDetailsReviewersItemStatus{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptApprovalStatusDetailsReviewersItemStatus is optional ApprovalStatusDetailsReviewersItemStatus.
-type OptApprovalStatusDetailsReviewersItemStatus struct {
-	Value ApprovalStatusDetailsReviewersItemStatus
-	Set   bool
-}
-
-// IsSet returns true if OptApprovalStatusDetailsReviewersItemStatus was set.
-func (o OptApprovalStatusDetailsReviewersItemStatus) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptApprovalStatusDetailsReviewersItemStatus) Reset() {
-	var v ApprovalStatusDetailsReviewersItemStatus
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptApprovalStatusDetailsReviewersItemStatus) SetTo(v ApprovalStatusDetailsReviewersItemStatus) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptApprovalStatusDetailsReviewersItemStatus) Get() (v ApprovalStatusDetailsReviewersItemStatus, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptApprovalStatusDetailsReviewersItemStatus) Or(d ApprovalStatusDetailsReviewersItemStatus) ApprovalStatusDetailsReviewersItemStatus {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
 
 // NewOptBool returns new OptBool with value set to v.
 func NewOptBool(v bool) OptBool {
@@ -5432,7 +5064,7 @@ func (o *OptBool) SetTo(v bool) {
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o OptBool) Get() (v bool, ok bool) {
+func (o OptBool) Get() (v, ok bool) {
 	if !o.Set {
 		return v, false
 	}
@@ -5447,38 +5079,38 @@ func (o OptBool) Or(d bool) bool {
 	return d
 }
 
-// NewOptBulkDecideRequestFeaturesItemFallbackValue returns new OptBulkDecideRequestFeaturesItemFallbackValue with value set to v.
-func NewOptBulkDecideRequestFeaturesItemFallbackValue(v BulkDecideRequestFeaturesItemFallbackValue) OptBulkDecideRequestFeaturesItemFallbackValue {
-	return OptBulkDecideRequestFeaturesItemFallbackValue{
+// NewOptBulkDecideRequestSubjectAttributes returns new OptBulkDecideRequestSubjectAttributes with value set to v.
+func NewOptBulkDecideRequestSubjectAttributes(v BulkDecideRequestSubjectAttributes) OptBulkDecideRequestSubjectAttributes {
+	return OptBulkDecideRequestSubjectAttributes{
 		Value: v,
 		Set:   true,
 	}
 }
 
-// OptBulkDecideRequestFeaturesItemFallbackValue is optional BulkDecideRequestFeaturesItemFallbackValue.
-type OptBulkDecideRequestFeaturesItemFallbackValue struct {
-	Value BulkDecideRequestFeaturesItemFallbackValue
+// OptBulkDecideRequestSubjectAttributes is optional BulkDecideRequestSubjectAttributes.
+type OptBulkDecideRequestSubjectAttributes struct {
+	Value BulkDecideRequestSubjectAttributes
 	Set   bool
 }
 
-// IsSet returns true if OptBulkDecideRequestFeaturesItemFallbackValue was set.
-func (o OptBulkDecideRequestFeaturesItemFallbackValue) IsSet() bool { return o.Set }
+// IsSet returns true if OptBulkDecideRequestSubjectAttributes was set.
+func (o OptBulkDecideRequestSubjectAttributes) IsSet() bool { return o.Set }
 
 // Reset unsets value.
-func (o *OptBulkDecideRequestFeaturesItemFallbackValue) Reset() {
-	var v BulkDecideRequestFeaturesItemFallbackValue
+func (o *OptBulkDecideRequestSubjectAttributes) Reset() {
+	var v BulkDecideRequestSubjectAttributes
 	o.Value = v
 	o.Set = false
 }
 
 // SetTo sets value to v.
-func (o *OptBulkDecideRequestFeaturesItemFallbackValue) SetTo(v BulkDecideRequestFeaturesItemFallbackValue) {
+func (o *OptBulkDecideRequestSubjectAttributes) SetTo(v BulkDecideRequestSubjectAttributes) {
 	o.Set = true
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o OptBulkDecideRequestFeaturesItemFallbackValue) Get() (v BulkDecideRequestFeaturesItemFallbackValue, ok bool) {
+func (o OptBulkDecideRequestSubjectAttributes) Get() (v BulkDecideRequestSubjectAttributes, ok bool) {
 	if !o.Set {
 		return v, false
 	}
@@ -5486,7 +5118,7 @@ func (o OptBulkDecideRequestFeaturesItemFallbackValue) Get() (v BulkDecideReques
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o OptBulkDecideRequestFeaturesItemFallbackValue) Or(d BulkDecideRequestFeaturesItemFallbackValue) BulkDecideRequestFeaturesItemFallbackValue {
+func (o OptBulkDecideRequestSubjectAttributes) Or(d BulkDecideRequestSubjectAttributes) BulkDecideRequestSubjectAttributes {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -5539,52 +5171,6 @@ func (o OptDateTime) Or(d time.Time) time.Time {
 	return d
 }
 
-// NewOptDecideRequestFallbackValue returns new OptDecideRequestFallbackValue with value set to v.
-func NewOptDecideRequestFallbackValue(v DecideRequestFallbackValue) OptDecideRequestFallbackValue {
-	return OptDecideRequestFallbackValue{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDecideRequestFallbackValue is optional DecideRequestFallbackValue.
-type OptDecideRequestFallbackValue struct {
-	Value DecideRequestFallbackValue
-	Set   bool
-}
-
-// IsSet returns true if OptDecideRequestFallbackValue was set.
-func (o OptDecideRequestFallbackValue) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDecideRequestFallbackValue) Reset() {
-	var v DecideRequestFallbackValue
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDecideRequestFallbackValue) SetTo(v DecideRequestFallbackValue) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDecideRequestFallbackValue) Get() (v DecideRequestFallbackValue, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDecideRequestFallbackValue) Or(d DecideRequestFallbackValue) DecideRequestFallbackValue {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptDecideRequestSubjectAttributes returns new OptDecideRequestSubjectAttributes with value set to v.
 func NewOptDecideRequestSubjectAttributes(v DecideRequestSubjectAttributes) OptDecideRequestSubjectAttributes {
 	return OptDecideRequestSubjectAttributes{
@@ -5631,38 +5217,38 @@ func (o OptDecideRequestSubjectAttributes) Or(d DecideRequestSubjectAttributes) 
 	return d
 }
 
-// NewOptDecisionResponseReason returns new OptDecisionResponseReason with value set to v.
-func NewOptDecisionResponseReason(v DecisionResponseReason) OptDecisionResponseReason {
-	return OptDecisionResponseReason{
+// NewOptEventCategory returns new OptEventCategory with value set to v.
+func NewOptEventCategory(v EventCategory) OptEventCategory {
+	return OptEventCategory{
 		Value: v,
 		Set:   true,
 	}
 }
 
-// OptDecisionResponseReason is optional DecisionResponseReason.
-type OptDecisionResponseReason struct {
-	Value DecisionResponseReason
+// OptEventCategory is optional EventCategory.
+type OptEventCategory struct {
+	Value EventCategory
 	Set   bool
 }
 
-// IsSet returns true if OptDecisionResponseReason was set.
-func (o OptDecisionResponseReason) IsSet() bool { return o.Set }
+// IsSet returns true if OptEventCategory was set.
+func (o OptEventCategory) IsSet() bool { return o.Set }
 
 // Reset unsets value.
-func (o *OptDecisionResponseReason) Reset() {
-	var v DecisionResponseReason
+func (o *OptEventCategory) Reset() {
+	var v EventCategory
 	o.Value = v
 	o.Set = false
 }
 
 // SetTo sets value to v.
-func (o *OptDecisionResponseReason) SetTo(v DecisionResponseReason) {
+func (o *OptEventCategory) SetTo(v EventCategory) {
 	o.Set = true
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o OptDecisionResponseReason) Get() (v DecisionResponseReason, ok bool) {
+func (o OptEventCategory) Get() (v EventCategory, ok bool) {
 	if !o.Set {
 		return v, false
 	}
@@ -5670,45 +5256,45 @@ func (o OptDecisionResponseReason) Get() (v DecisionResponseReason, ok bool) {
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o OptDecisionResponseReason) Or(d DecisionResponseReason) DecisionResponseReason {
+func (o OptEventCategory) Or(d EventCategory) EventCategory {
 	if v, ok := o.Get(); ok {
 		return v
 	}
 	return d
 }
 
-// NewOptDecisionResponseValue returns new OptDecisionResponseValue with value set to v.
-func NewOptDecisionResponseValue(v DecisionResponseValue) OptDecisionResponseValue {
-	return OptDecisionResponseValue{
+// NewOptEventProperties returns new OptEventProperties with value set to v.
+func NewOptEventProperties(v EventProperties) OptEventProperties {
+	return OptEventProperties{
 		Value: v,
 		Set:   true,
 	}
 }
 
-// OptDecisionResponseValue is optional DecisionResponseValue.
-type OptDecisionResponseValue struct {
-	Value DecisionResponseValue
+// OptEventProperties is optional EventProperties.
+type OptEventProperties struct {
+	Value EventProperties
 	Set   bool
 }
 
-// IsSet returns true if OptDecisionResponseValue was set.
-func (o OptDecisionResponseValue) IsSet() bool { return o.Set }
+// IsSet returns true if OptEventProperties was set.
+func (o OptEventProperties) IsSet() bool { return o.Set }
 
 // Reset unsets value.
-func (o *OptDecisionResponseValue) Reset() {
-	var v DecisionResponseValue
+func (o *OptEventProperties) Reset() {
+	var v EventProperties
 	o.Value = v
 	o.Set = false
 }
 
 // SetTo sets value to v.
-func (o *OptDecisionResponseValue) SetTo(v DecisionResponseValue) {
+func (o *OptEventProperties) SetTo(v EventProperties) {
 	o.Set = true
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o OptDecisionResponseValue) Get() (v DecisionResponseValue, ok bool) {
+func (o OptEventProperties) Get() (v EventProperties, ok bool) {
 	if !o.Set {
 		return v, false
 	}
@@ -5716,53 +5302,7 @@ func (o OptDecisionResponseValue) Get() (v DecisionResponseValue, ok bool) {
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o OptDecisionResponseValue) Or(d DecisionResponseValue) DecisionResponseValue {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptEventAcceptedStatus returns new OptEventAcceptedStatus with value set to v.
-func NewOptEventAcceptedStatus(v EventAcceptedStatus) OptEventAcceptedStatus {
-	return OptEventAcceptedStatus{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptEventAcceptedStatus is optional EventAcceptedStatus.
-type OptEventAcceptedStatus struct {
-	Value EventAcceptedStatus
-	Set   bool
-}
-
-// IsSet returns true if OptEventAcceptedStatus was set.
-func (o OptEventAcceptedStatus) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptEventAcceptedStatus) Reset() {
-	var v EventAcceptedStatus
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptEventAcceptedStatus) SetTo(v EventAcceptedStatus) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptEventAcceptedStatus) Get() (v EventAcceptedStatus, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptEventAcceptedStatus) Or(d EventAcceptedStatus) EventAcceptedStatus {
+func (o OptEventProperties) Or(d EventProperties) EventProperties {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -5815,38 +5355,38 @@ func (o OptEventStatsByType) Or(d EventStatsByType) EventStatsByType {
 	return d
 }
 
-// NewOptExperimentChangesRequestedStatus returns new OptExperimentChangesRequestedStatus with value set to v.
-func NewOptExperimentChangesRequestedStatus(v ExperimentChangesRequestedStatus) OptExperimentChangesRequestedStatus {
-	return OptExperimentChangesRequestedStatus{
+// NewOptEventStatus returns new OptEventStatus with value set to v.
+func NewOptEventStatus(v EventStatus) OptEventStatus {
+	return OptEventStatus{
 		Value: v,
 		Set:   true,
 	}
 }
 
-// OptExperimentChangesRequestedStatus is optional ExperimentChangesRequestedStatus.
-type OptExperimentChangesRequestedStatus struct {
-	Value ExperimentChangesRequestedStatus
+// OptEventStatus is optional EventStatus.
+type OptEventStatus struct {
+	Value EventStatus
 	Set   bool
 }
 
-// IsSet returns true if OptExperimentChangesRequestedStatus was set.
-func (o OptExperimentChangesRequestedStatus) IsSet() bool { return o.Set }
+// IsSet returns true if OptEventStatus was set.
+func (o OptEventStatus) IsSet() bool { return o.Set }
 
 // Reset unsets value.
-func (o *OptExperimentChangesRequestedStatus) Reset() {
-	var v ExperimentChangesRequestedStatus
+func (o *OptEventStatus) Reset() {
+	var v EventStatus
 	o.Value = v
 	o.Set = false
 }
 
 // SetTo sets value to v.
-func (o *OptExperimentChangesRequestedStatus) SetTo(v ExperimentChangesRequestedStatus) {
+func (o *OptEventStatus) SetTo(v EventStatus) {
 	o.Set = true
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o OptExperimentChangesRequestedStatus) Get() (v ExperimentChangesRequestedStatus, ok bool) {
+func (o OptEventStatus) Get() (v EventStatus, ok bool) {
 	if !o.Set {
 		return v, false
 	}
@@ -5854,45 +5394,45 @@ func (o OptExperimentChangesRequestedStatus) Get() (v ExperimentChangesRequested
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o OptExperimentChangesRequestedStatus) Or(d ExperimentChangesRequestedStatus) ExperimentChangesRequestedStatus {
+func (o OptEventStatus) Or(d EventStatus) EventStatus {
 	if v, ok := o.Get(); ok {
 		return v
 	}
 	return d
 }
 
-// NewOptExperimentConcludedStatus returns new OptExperimentConcludedStatus with value set to v.
-func NewOptExperimentConcludedStatus(v ExperimentConcludedStatus) OptExperimentConcludedStatus {
-	return OptExperimentConcludedStatus{
+// NewOptExperimentOutcome returns new OptExperimentOutcome with value set to v.
+func NewOptExperimentOutcome(v ExperimentOutcome) OptExperimentOutcome {
+	return OptExperimentOutcome{
 		Value: v,
 		Set:   true,
 	}
 }
 
-// OptExperimentConcludedStatus is optional ExperimentConcludedStatus.
-type OptExperimentConcludedStatus struct {
-	Value ExperimentConcludedStatus
+// OptExperimentOutcome is optional ExperimentOutcome.
+type OptExperimentOutcome struct {
+	Value ExperimentOutcome
 	Set   bool
 }
 
-// IsSet returns true if OptExperimentConcludedStatus was set.
-func (o OptExperimentConcludedStatus) IsSet() bool { return o.Set }
+// IsSet returns true if OptExperimentOutcome was set.
+func (o OptExperimentOutcome) IsSet() bool { return o.Set }
 
 // Reset unsets value.
-func (o *OptExperimentConcludedStatus) Reset() {
-	var v ExperimentConcludedStatus
+func (o *OptExperimentOutcome) Reset() {
+	var v ExperimentOutcome
 	o.Value = v
 	o.Set = false
 }
 
 // SetTo sets value to v.
-func (o *OptExperimentConcludedStatus) SetTo(v ExperimentConcludedStatus) {
+func (o *OptExperimentOutcome) SetTo(v ExperimentOutcome) {
 	o.Set = true
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o OptExperimentConcludedStatus) Get() (v ExperimentConcludedStatus, ok bool) {
+func (o OptExperimentOutcome) Get() (v ExperimentOutcome, ok bool) {
 	if !o.Set {
 		return v, false
 	}
@@ -5900,283 +5440,7 @@ func (o OptExperimentConcludedStatus) Get() (v ExperimentConcludedStatus, ok boo
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o OptExperimentConcludedStatus) Or(d ExperimentConcludedStatus) ExperimentConcludedStatus {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptExperimentDetailsConflictInfo returns new OptExperimentDetailsConflictInfo with value set to v.
-func NewOptExperimentDetailsConflictInfo(v ExperimentDetailsConflictInfo) OptExperimentDetailsConflictInfo {
-	return OptExperimentDetailsConflictInfo{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptExperimentDetailsConflictInfo is optional ExperimentDetailsConflictInfo.
-type OptExperimentDetailsConflictInfo struct {
-	Value ExperimentDetailsConflictInfo
-	Set   bool
-}
-
-// IsSet returns true if OptExperimentDetailsConflictInfo was set.
-func (o OptExperimentDetailsConflictInfo) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptExperimentDetailsConflictInfo) Reset() {
-	var v ExperimentDetailsConflictInfo
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptExperimentDetailsConflictInfo) SetTo(v ExperimentDetailsConflictInfo) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptExperimentDetailsConflictInfo) Get() (v ExperimentDetailsConflictInfo, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptExperimentDetailsConflictInfo) Or(d ExperimentDetailsConflictInfo) ExperimentDetailsConflictInfo {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptExperimentDetailsLifecycle returns new OptExperimentDetailsLifecycle with value set to v.
-func NewOptExperimentDetailsLifecycle(v ExperimentDetailsLifecycle) OptExperimentDetailsLifecycle {
-	return OptExperimentDetailsLifecycle{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptExperimentDetailsLifecycle is optional ExperimentDetailsLifecycle.
-type OptExperimentDetailsLifecycle struct {
-	Value ExperimentDetailsLifecycle
-	Set   bool
-}
-
-// IsSet returns true if OptExperimentDetailsLifecycle was set.
-func (o OptExperimentDetailsLifecycle) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptExperimentDetailsLifecycle) Reset() {
-	var v ExperimentDetailsLifecycle
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptExperimentDetailsLifecycle) SetTo(v ExperimentDetailsLifecycle) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptExperimentDetailsLifecycle) Get() (v ExperimentDetailsLifecycle, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptExperimentDetailsLifecycle) Or(d ExperimentDetailsLifecycle) ExperimentDetailsLifecycle {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptExperimentDetailsMetrics returns new OptExperimentDetailsMetrics with value set to v.
-func NewOptExperimentDetailsMetrics(v ExperimentDetailsMetrics) OptExperimentDetailsMetrics {
-	return OptExperimentDetailsMetrics{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptExperimentDetailsMetrics is optional ExperimentDetailsMetrics.
-type OptExperimentDetailsMetrics struct {
-	Value ExperimentDetailsMetrics
-	Set   bool
-}
-
-// IsSet returns true if OptExperimentDetailsMetrics was set.
-func (o OptExperimentDetailsMetrics) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptExperimentDetailsMetrics) Reset() {
-	var v ExperimentDetailsMetrics
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptExperimentDetailsMetrics) SetTo(v ExperimentDetailsMetrics) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptExperimentDetailsMetrics) Get() (v ExperimentDetailsMetrics, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptExperimentDetailsMetrics) Or(d ExperimentDetailsMetrics) ExperimentDetailsMetrics {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptExperimentMetrics returns new OptExperimentMetrics with value set to v.
-func NewOptExperimentMetrics(v ExperimentMetrics) OptExperimentMetrics {
-	return OptExperimentMetrics{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptExperimentMetrics is optional ExperimentMetrics.
-type OptExperimentMetrics struct {
-	Value ExperimentMetrics
-	Set   bool
-}
-
-// IsSet returns true if OptExperimentMetrics was set.
-func (o OptExperimentMetrics) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptExperimentMetrics) Reset() {
-	var v ExperimentMetrics
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptExperimentMetrics) SetTo(v ExperimentMetrics) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptExperimentMetrics) Get() (v ExperimentMetrics, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptExperimentMetrics) Or(d ExperimentMetrics) ExperimentMetrics {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptExperimentPausedStatus returns new OptExperimentPausedStatus with value set to v.
-func NewOptExperimentPausedStatus(v ExperimentPausedStatus) OptExperimentPausedStatus {
-	return OptExperimentPausedStatus{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptExperimentPausedStatus is optional ExperimentPausedStatus.
-type OptExperimentPausedStatus struct {
-	Value ExperimentPausedStatus
-	Set   bool
-}
-
-// IsSet returns true if OptExperimentPausedStatus was set.
-func (o OptExperimentPausedStatus) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptExperimentPausedStatus) Reset() {
-	var v ExperimentPausedStatus
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptExperimentPausedStatus) SetTo(v ExperimentPausedStatus) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptExperimentPausedStatus) Get() (v ExperimentPausedStatus, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptExperimentPausedStatus) Or(d ExperimentPausedStatus) ExperimentPausedStatus {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptExperimentRejectedStatus returns new OptExperimentRejectedStatus with value set to v.
-func NewOptExperimentRejectedStatus(v ExperimentRejectedStatus) OptExperimentRejectedStatus {
-	return OptExperimentRejectedStatus{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptExperimentRejectedStatus is optional ExperimentRejectedStatus.
-type OptExperimentRejectedStatus struct {
-	Value ExperimentRejectedStatus
-	Set   bool
-}
-
-// IsSet returns true if OptExperimentRejectedStatus was set.
-func (o OptExperimentRejectedStatus) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptExperimentRejectedStatus) Reset() {
-	var v ExperimentRejectedStatus
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptExperimentRejectedStatus) SetTo(v ExperimentRejectedStatus) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptExperimentRejectedStatus) Get() (v ExperimentRejectedStatus, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptExperimentRejectedStatus) Or(d ExperimentRejectedStatus) ExperimentRejectedStatus {
+func (o OptExperimentOutcome) Or(d ExperimentOutcome) ExperimentOutcome {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -6367,98 +5631,6 @@ func (o OptExperimentReportReportPeriod) Or(d ExperimentReportReportPeriod) Expe
 	return d
 }
 
-// NewOptExperimentResumedStatus returns new OptExperimentResumedStatus with value set to v.
-func NewOptExperimentResumedStatus(v ExperimentResumedStatus) OptExperimentResumedStatus {
-	return OptExperimentResumedStatus{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptExperimentResumedStatus is optional ExperimentResumedStatus.
-type OptExperimentResumedStatus struct {
-	Value ExperimentResumedStatus
-	Set   bool
-}
-
-// IsSet returns true if OptExperimentResumedStatus was set.
-func (o OptExperimentResumedStatus) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptExperimentResumedStatus) Reset() {
-	var v ExperimentResumedStatus
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptExperimentResumedStatus) SetTo(v ExperimentResumedStatus) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptExperimentResumedStatus) Get() (v ExperimentResumedStatus, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptExperimentResumedStatus) Or(d ExperimentResumedStatus) ExperimentResumedStatus {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptExperimentStartedStatus returns new OptExperimentStartedStatus with value set to v.
-func NewOptExperimentStartedStatus(v ExperimentStartedStatus) OptExperimentStartedStatus {
-	return OptExperimentStartedStatus{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptExperimentStartedStatus is optional ExperimentStartedStatus.
-type OptExperimentStartedStatus struct {
-	Value ExperimentStartedStatus
-	Set   bool
-}
-
-// IsSet returns true if OptExperimentStartedStatus was set.
-func (o OptExperimentStartedStatus) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptExperimentStartedStatus) Reset() {
-	var v ExperimentStartedStatus
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptExperimentStartedStatus) SetTo(v ExperimentStartedStatus) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptExperimentStartedStatus) Get() (v ExperimentStartedStatus, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptExperimentStartedStatus) Or(d ExperimentStartedStatus) ExperimentStartedStatus {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptExperimentStatus returns new OptExperimentStatus with value set to v.
 func NewOptExperimentStatus(v ExperimentStatus) OptExperimentStatus {
 	return OptExperimentStatus{
@@ -6505,282 +5677,6 @@ func (o OptExperimentStatus) Or(d ExperimentStatus) ExperimentStatus {
 	return d
 }
 
-// NewOptExperimentStoppedStatus returns new OptExperimentStoppedStatus with value set to v.
-func NewOptExperimentStoppedStatus(v ExperimentStoppedStatus) OptExperimentStoppedStatus {
-	return OptExperimentStoppedStatus{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptExperimentStoppedStatus is optional ExperimentStoppedStatus.
-type OptExperimentStoppedStatus struct {
-	Value ExperimentStoppedStatus
-	Set   bool
-}
-
-// IsSet returns true if OptExperimentStoppedStatus was set.
-func (o OptExperimentStoppedStatus) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptExperimentStoppedStatus) Reset() {
-	var v ExperimentStoppedStatus
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptExperimentStoppedStatus) SetTo(v ExperimentStoppedStatus) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptExperimentStoppedStatus) Get() (v ExperimentStoppedStatus, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptExperimentStoppedStatus) Or(d ExperimentStoppedStatus) ExperimentStoppedStatus {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptExperimentSubmittedStatus returns new OptExperimentSubmittedStatus with value set to v.
-func NewOptExperimentSubmittedStatus(v ExperimentSubmittedStatus) OptExperimentSubmittedStatus {
-	return OptExperimentSubmittedStatus{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptExperimentSubmittedStatus is optional ExperimentSubmittedStatus.
-type OptExperimentSubmittedStatus struct {
-	Value ExperimentSubmittedStatus
-	Set   bool
-}
-
-// IsSet returns true if OptExperimentSubmittedStatus was set.
-func (o OptExperimentSubmittedStatus) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptExperimentSubmittedStatus) Reset() {
-	var v ExperimentSubmittedStatus
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptExperimentSubmittedStatus) SetTo(v ExperimentSubmittedStatus) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptExperimentSubmittedStatus) Get() (v ExperimentSubmittedStatus, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptExperimentSubmittedStatus) Or(d ExperimentSubmittedStatus) ExperimentSubmittedStatus {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFeatureFlagDefaultValue returns new OptFeatureFlagDefaultValue with value set to v.
-func NewOptFeatureFlagDefaultValue(v FeatureFlagDefaultValue) OptFeatureFlagDefaultValue {
-	return OptFeatureFlagDefaultValue{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFeatureFlagDefaultValue is optional FeatureFlagDefaultValue.
-type OptFeatureFlagDefaultValue struct {
-	Value FeatureFlagDefaultValue
-	Set   bool
-}
-
-// IsSet returns true if OptFeatureFlagDefaultValue was set.
-func (o OptFeatureFlagDefaultValue) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFeatureFlagDefaultValue) Reset() {
-	var v FeatureFlagDefaultValue
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFeatureFlagDefaultValue) SetTo(v FeatureFlagDefaultValue) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFeatureFlagDefaultValue) Get() (v FeatureFlagDefaultValue, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFeatureFlagDefaultValue) Or(d FeatureFlagDefaultValue) FeatureFlagDefaultValue {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFeatureFlagDetailsDefaultValue returns new OptFeatureFlagDetailsDefaultValue with value set to v.
-func NewOptFeatureFlagDetailsDefaultValue(v FeatureFlagDetailsDefaultValue) OptFeatureFlagDetailsDefaultValue {
-	return OptFeatureFlagDetailsDefaultValue{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFeatureFlagDetailsDefaultValue is optional FeatureFlagDetailsDefaultValue.
-type OptFeatureFlagDetailsDefaultValue struct {
-	Value FeatureFlagDetailsDefaultValue
-	Set   bool
-}
-
-// IsSet returns true if OptFeatureFlagDetailsDefaultValue was set.
-func (o OptFeatureFlagDetailsDefaultValue) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFeatureFlagDetailsDefaultValue) Reset() {
-	var v FeatureFlagDetailsDefaultValue
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFeatureFlagDetailsDefaultValue) SetTo(v FeatureFlagDetailsDefaultValue) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFeatureFlagDetailsDefaultValue) Get() (v FeatureFlagDetailsDefaultValue, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFeatureFlagDetailsDefaultValue) Or(d FeatureFlagDetailsDefaultValue) FeatureFlagDetailsDefaultValue {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFeatureFlagDetailsStatus returns new OptFeatureFlagDetailsStatus with value set to v.
-func NewOptFeatureFlagDetailsStatus(v FeatureFlagDetailsStatus) OptFeatureFlagDetailsStatus {
-	return OptFeatureFlagDetailsStatus{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFeatureFlagDetailsStatus is optional FeatureFlagDetailsStatus.
-type OptFeatureFlagDetailsStatus struct {
-	Value FeatureFlagDetailsStatus
-	Set   bool
-}
-
-// IsSet returns true if OptFeatureFlagDetailsStatus was set.
-func (o OptFeatureFlagDetailsStatus) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFeatureFlagDetailsStatus) Reset() {
-	var v FeatureFlagDetailsStatus
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFeatureFlagDetailsStatus) SetTo(v FeatureFlagDetailsStatus) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFeatureFlagDetailsStatus) Get() (v FeatureFlagDetailsStatus, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFeatureFlagDetailsStatus) Or(d FeatureFlagDetailsStatus) FeatureFlagDetailsStatus {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFeatureFlagStatus returns new OptFeatureFlagStatus with value set to v.
-func NewOptFeatureFlagStatus(v FeatureFlagStatus) OptFeatureFlagStatus {
-	return OptFeatureFlagStatus{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFeatureFlagStatus is optional FeatureFlagStatus.
-type OptFeatureFlagStatus struct {
-	Value FeatureFlagStatus
-	Set   bool
-}
-
-// IsSet returns true if OptFeatureFlagStatus was set.
-func (o OptFeatureFlagStatus) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFeatureFlagStatus) Reset() {
-	var v FeatureFlagStatus
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFeatureFlagStatus) SetTo(v FeatureFlagStatus) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFeatureFlagStatus) Get() (v FeatureFlagStatus, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFeatureFlagStatus) Or(d FeatureFlagStatus) FeatureFlagStatus {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptFloat64 returns new OptFloat64 with value set to v.
 func NewOptFloat64(v float64) OptFloat64 {
 	return OptFloat64{
@@ -6821,6 +5717,52 @@ func (o OptFloat64) Get() (v float64, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFloat64) Or(d float64) float64 {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptGetExperimentTimelineGranularity returns new OptGetExperimentTimelineGranularity with value set to v.
+func NewOptGetExperimentTimelineGranularity(v GetExperimentTimelineGranularity) OptGetExperimentTimelineGranularity {
+	return OptGetExperimentTimelineGranularity{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptGetExperimentTimelineGranularity is optional GetExperimentTimelineGranularity.
+type OptGetExperimentTimelineGranularity struct {
+	Value GetExperimentTimelineGranularity
+	Set   bool
+}
+
+// IsSet returns true if OptGetExperimentTimelineGranularity was set.
+func (o OptGetExperimentTimelineGranularity) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptGetExperimentTimelineGranularity) Reset() {
+	var v GetExperimentTimelineGranularity
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptGetExperimentTimelineGranularity) SetTo(v GetExperimentTimelineGranularity) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptGetExperimentTimelineGranularity) Get() (v GetExperimentTimelineGranularity, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptGetExperimentTimelineGranularity) Or(d GetExperimentTimelineGranularity) GetExperimentTimelineGranularity {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -7103,6 +6045,52 @@ func (o OptMetricDirection) Or(d MetricDirection) MetricDirection {
 	return d
 }
 
+// NewOptMetricStatus returns new OptMetricStatus with value set to v.
+func NewOptMetricStatus(v MetricStatus) OptMetricStatus {
+	return OptMetricStatus{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptMetricStatus is optional MetricStatus.
+type OptMetricStatus struct {
+	Value MetricStatus
+	Set   bool
+}
+
+// IsSet returns true if OptMetricStatus was set.
+func (o OptMetricStatus) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptMetricStatus) Reset() {
+	var v MetricStatus
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptMetricStatus) SetTo(v MetricStatus) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptMetricStatus) Get() (v MetricStatus, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptMetricStatus) Or(d MetricStatus) MetricStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptMetricType returns new OptMetricType with value set to v.
 func NewOptMetricType(v MetricType) OptMetricType {
 	return OptMetricType{
@@ -7275,6 +6263,69 @@ func (o OptNilDecisionResponseConflictInfo) Or(d DecisionResponseConflictInfo) D
 	return d
 }
 
+// NewOptNilInt returns new OptNilInt with value set to v.
+func NewOptNilInt(v int) OptNilInt {
+	return OptNilInt{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilInt is optional nullable int.
+type OptNilInt struct {
+	Value int
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilInt was set.
+func (o OptNilInt) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilInt) Reset() {
+	var v int
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilInt) SetTo(v int) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilInt) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilInt) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v int
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilInt) Get() (v int, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilInt) Or(d int) int {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilString returns new OptNilString with value set to v.
 func NewOptNilString(v string) OptNilString {
 	return OptNilString{
@@ -7332,6 +6383,144 @@ func (o OptNilString) Get() (v string, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilString) Or(d string) string {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPauseExperimentReq returns new OptPauseExperimentReq with value set to v.
+func NewOptPauseExperimentReq(v PauseExperimentReq) OptPauseExperimentReq {
+	return OptPauseExperimentReq{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPauseExperimentReq is optional PauseExperimentReq.
+type OptPauseExperimentReq struct {
+	Value PauseExperimentReq
+	Set   bool
+}
+
+// IsSet returns true if OptPauseExperimentReq was set.
+func (o OptPauseExperimentReq) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPauseExperimentReq) Reset() {
+	var v PauseExperimentReq
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPauseExperimentReq) SetTo(v PauseExperimentReq) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPauseExperimentReq) Get() (v PauseExperimentReq, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPauseExperimentReq) Or(d PauseExperimentReq) PauseExperimentReq {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptResumeExperimentReq returns new OptResumeExperimentReq with value set to v.
+func NewOptResumeExperimentReq(v ResumeExperimentReq) OptResumeExperimentReq {
+	return OptResumeExperimentReq{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptResumeExperimentReq is optional ResumeExperimentReq.
+type OptResumeExperimentReq struct {
+	Value ResumeExperimentReq
+	Set   bool
+}
+
+// IsSet returns true if OptResumeExperimentReq was set.
+func (o OptResumeExperimentReq) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptResumeExperimentReq) Reset() {
+	var v ResumeExperimentReq
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptResumeExperimentReq) SetTo(v ResumeExperimentReq) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptResumeExperimentReq) Get() (v ResumeExperimentReq, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptResumeExperimentReq) Or(d ResumeExperimentReq) ResumeExperimentReq {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptReviewStatus returns new OptReviewStatus with value set to v.
+func NewOptReviewStatus(v ReviewStatus) OptReviewStatus {
+	return OptReviewStatus{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptReviewStatus is optional ReviewStatus.
+type OptReviewStatus struct {
+	Value ReviewStatus
+	Set   bool
+}
+
+// IsSet returns true if OptReviewStatus was set.
+func (o OptReviewStatus) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptReviewStatus) Reset() {
+	var v ReviewStatus
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptReviewStatus) SetTo(v ReviewStatus) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptReviewStatus) Get() (v ReviewStatus, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptReviewStatus) Or(d ReviewStatus) ReviewStatus {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -7476,6 +6665,52 @@ func (o OptTimelineDataGranularity) Or(d TimelineDataGranularity) TimelineDataGr
 	return d
 }
 
+// NewOptUUID returns new OptUUID with value set to v.
+func NewOptUUID(v uuid.UUID) OptUUID {
+	return OptUUID{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUUID is optional uuid.UUID.
+type OptUUID struct {
+	Value uuid.UUID
+	Set   bool
+}
+
+// IsSet returns true if OptUUID was set.
+func (o OptUUID) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUUID) Reset() {
+	var v uuid.UUID
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUUID) SetTo(v uuid.UUID) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUUID) Get() (v uuid.UUID, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUUID) Or(d uuid.UUID) uuid.UUID {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptUpdateFeatureRequestDefaultValue returns new OptUpdateFeatureRequestDefaultValue with value set to v.
 func NewOptUpdateFeatureRequestDefaultValue(v UpdateFeatureRequestDefaultValue) OptUpdateFeatureRequestDefaultValue {
 	return OptUpdateFeatureRequestDefaultValue{
@@ -7522,6 +6757,11 @@ func (o OptUpdateFeatureRequestDefaultValue) Or(d UpdateFeatureRequestDefaultVal
 	return d
 }
 
+// PauseExperimentOK is response for PauseExperiment operation.
+type PauseExperimentOK struct{}
+
+func (*PauseExperimentOK) pauseExperimentRes() {}
+
 type PauseExperimentReq struct {
 	Reason OptString `json:"reason"`
 }
@@ -7539,14 +6779,13 @@ func (s *PauseExperimentReq) SetReason(val OptString) {
 // ReadinessCheckOK is response for ReadinessCheck operation.
 type ReadinessCheckOK struct{}
 
-type RejectExperimentReq struct {
-	ApproverID string `json:"approver_id"`
-	Reason     string `json:"reason"`
-}
+// RejectExperimentOK is response for RejectExperiment operation.
+type RejectExperimentOK struct{}
 
-// GetApproverID returns the value of ApproverID.
-func (s *RejectExperimentReq) GetApproverID() string {
-	return s.ApproverID
+func (*RejectExperimentOK) rejectExperimentRes() {}
+
+type RejectExperimentReq struct {
+	Reason string `json:"reason"`
 }
 
 // GetReason returns the value of Reason.
@@ -7554,39 +6793,101 @@ func (s *RejectExperimentReq) GetReason() string {
 	return s.Reason
 }
 
-// SetApproverID sets the value of ApproverID.
-func (s *RejectExperimentReq) SetApproverID(val string) {
-	s.ApproverID = val
-}
-
 // SetReason sets the value of Reason.
 func (s *RejectExperimentReq) SetReason(val string) {
 	s.Reason = val
 }
 
+// ReopenExperimentOK is response for ReopenExperiment operation.
+type ReopenExperimentOK struct{}
+
+func (*ReopenExperimentOK) reopenExperimentRes() {}
+
+// RequestChangesOK is response for RequestChanges operation.
+type RequestChangesOK struct{}
+
+func (*RequestChangesOK) requestChangesRes() {}
+
 type RequestChangesReq struct {
-	ApproverID string `json:"approver_id"`
-	Comment    string `json:"comment"`
+	Reason string `json:"reason"`
 }
 
-// GetApproverID returns the value of ApproverID.
-func (s *RequestChangesReq) GetApproverID() string {
-	return s.ApproverID
+// GetReason returns the value of Reason.
+func (s *RequestChangesReq) GetReason() string {
+	return s.Reason
 }
 
-// GetComment returns the value of Comment.
-func (s *RequestChangesReq) GetComment() string {
-	return s.Comment
+// SetReason sets the value of Reason.
+func (s *RequestChangesReq) SetReason(val string) {
+	s.Reason = val
 }
 
-// SetApproverID sets the value of ApproverID.
-func (s *RequestChangesReq) SetApproverID(val string) {
-	s.ApproverID = val
+// ResumeExperimentOK is response for ResumeExperiment operation.
+type ResumeExperimentOK struct{}
+
+func (*ResumeExperimentOK) resumeExperimentRes() {}
+
+type ResumeExperimentReq struct {
+	Reason OptNilString `json:"reason"`
 }
 
-// SetComment sets the value of Comment.
-func (s *RequestChangesReq) SetComment(val string) {
-	s.Comment = val
+// GetReason returns the value of Reason.
+func (s *ResumeExperimentReq) GetReason() OptNilString {
+	return s.Reason
+}
+
+// SetReason sets the value of Reason.
+func (s *ResumeExperimentReq) SetReason(val OptNilString) {
+	s.Reason = val
+}
+
+// Ref: #/components/schemas/ReviewStatus
+type ReviewStatus string
+
+const (
+	ReviewStatusChangesRequested ReviewStatus = "changes_requested"
+	ReviewStatusApproved         ReviewStatus = "approved"
+	ReviewStatusRejected         ReviewStatus = "rejected"
+)
+
+// AllValues returns all ReviewStatus values.
+func (ReviewStatus) AllValues() []ReviewStatus {
+	return []ReviewStatus{
+		ReviewStatusChangesRequested,
+		ReviewStatusApproved,
+		ReviewStatusRejected,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ReviewStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ReviewStatusChangesRequested:
+		return []byte(s), nil
+	case ReviewStatusApproved:
+		return []byte(s), nil
+	case ReviewStatusRejected:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ReviewStatus) UnmarshalText(data []byte) error {
+	switch ReviewStatus(data) {
+	case ReviewStatusChangesRequested:
+		*s = ReviewStatusChangesRequested
+		return nil
+	case ReviewStatusApproved:
+		*s = ReviewStatusApproved
+		return nil
+	case ReviewStatusRejected:
+		*s = ReviewStatusRejected
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type SendEventConflict struct {
@@ -7619,110 +6920,61 @@ func (s *SendEventsBatchReq) SetEvents(val []Event) {
 	s.Events = val
 }
 
-type StartExperimentReq struct {
-	StartedBy OptString `json:"started_by"`
+type SetApproverGroupReq struct {
+	// List of approver user IDs.
+	Approvers []uuid.UUID `json:"approvers"`
+	// Minimum approvals required.
+	ApprovalThreshold int `json:"approval_threshold"`
 }
 
-// GetStartedBy returns the value of StartedBy.
-func (s *StartExperimentReq) GetStartedBy() OptString {
-	return s.StartedBy
+// GetApprovers returns the value of Approvers.
+func (s *SetApproverGroupReq) GetApprovers() []uuid.UUID {
+	return s.Approvers
 }
 
-// SetStartedBy sets the value of StartedBy.
-func (s *StartExperimentReq) SetStartedBy(val OptString) {
-	s.StartedBy = val
+// GetApprovalThreshold returns the value of ApprovalThreshold.
+func (s *SetApproverGroupReq) GetApprovalThreshold() int {
+	return s.ApprovalThreshold
 }
+
+// SetApprovers sets the value of Approvers.
+func (s *SetApproverGroupReq) SetApprovers(val []uuid.UUID) {
+	s.Approvers = val
+}
+
+// SetApprovalThreshold sets the value of ApprovalThreshold.
+func (s *SetApproverGroupReq) SetApprovalThreshold(val int) {
+	s.ApprovalThreshold = val
+}
+
+// StartExperimentOK is response for StartExperiment operation.
+type StartExperimentOK struct{}
+
+func (*StartExperimentOK) startExperimentRes() {}
+
+// StopExperimentOK is response for StopExperiment operation.
+type StopExperimentOK struct{}
+
+func (*StopExperimentOK) stopExperimentRes() {}
 
 type StopExperimentReq struct {
-	Reason               StopExperimentReqReason `json:"reason"`
-	Comment              OptString               `json:"comment"`
-	TriggeredByGuardrail OptNilString            `json:"triggered_by_guardrail"`
+	Reason string `json:"reason"`
 }
 
 // GetReason returns the value of Reason.
-func (s *StopExperimentReq) GetReason() StopExperimentReqReason {
+func (s *StopExperimentReq) GetReason() string {
 	return s.Reason
 }
 
-// GetComment returns the value of Comment.
-func (s *StopExperimentReq) GetComment() OptString {
-	return s.Comment
-}
-
-// GetTriggeredByGuardrail returns the value of TriggeredByGuardrail.
-func (s *StopExperimentReq) GetTriggeredByGuardrail() OptNilString {
-	return s.TriggeredByGuardrail
-}
-
 // SetReason sets the value of Reason.
-func (s *StopExperimentReq) SetReason(val StopExperimentReqReason) {
+func (s *StopExperimentReq) SetReason(val string) {
 	s.Reason = val
 }
 
-// SetComment sets the value of Comment.
-func (s *StopExperimentReq) SetComment(val OptString) {
-	s.Comment = val
-}
+// SubmitExperimentOK is response for SubmitExperiment operation.
+type SubmitExperimentOK struct{}
 
-// SetTriggeredByGuardrail sets the value of TriggeredByGuardrail.
-func (s *StopExperimentReq) SetTriggeredByGuardrail(val OptNilString) {
-	s.TriggeredByGuardrail = val
-}
-
-type StopExperimentReqReason string
-
-const (
-	StopExperimentReqReasonManual          StopExperimentReqReason = "manual"
-	StopExperimentReqReasonGuardrailBreach StopExperimentReqReason = "guardrail_breach"
-)
-
-// AllValues returns all StopExperimentReqReason values.
-func (StopExperimentReqReason) AllValues() []StopExperimentReqReason {
-	return []StopExperimentReqReason{
-		StopExperimentReqReasonManual,
-		StopExperimentReqReasonGuardrailBreach,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s StopExperimentReqReason) MarshalText() ([]byte, error) {
-	switch s {
-	case StopExperimentReqReasonManual:
-		return []byte(s), nil
-	case StopExperimentReqReasonGuardrailBreach:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *StopExperimentReqReason) UnmarshalText(data []byte) error {
-	switch StopExperimentReqReason(data) {
-	case StopExperimentReqReasonManual:
-		*s = StopExperimentReqReasonManual
-		return nil
-	case StopExperimentReqReasonGuardrailBreach:
-		*s = StopExperimentReqReasonGuardrailBreach
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type SubmitExperimentReq struct {
-	Comment OptString `json:"comment"`
-}
-
-// GetComment returns the value of Comment.
-func (s *SubmitExperimentReq) GetComment() OptString {
-	return s.Comment
-}
-
-// SetComment sets the value of Comment.
-func (s *SubmitExperimentReq) SetComment(val OptString) {
-	s.Comment = val
-}
+func (*SubmitExperimentOK) submitExperimentRes() {}
 
 // Ref: #/components/schemas/SystemStats
 type SystemStats struct {
@@ -7760,6 +7012,8 @@ func (s *SystemStats) SetExperiments(val OptSystemStatsExperiments) {
 func (s *SystemStats) SetEvents24h(val OptInt) {
 	s.Events24h = val
 }
+
+func (*SystemStats) getSystemStatsRes() {}
 
 type SystemStatsExperiments struct {
 	Total  OptInt `json:"total"`
@@ -7931,15 +7185,110 @@ func (s *TimelineDataGranularity) UnmarshalText(data []byte) error {
 	}
 }
 
-// Ref: #/components/schemas/UpdateExperimentRequest
-type UpdateExperimentRequest struct {
-	AllocationPercentage OptInt    `json:"allocation_percentage"`
-	Variants             []Variant `json:"variants"`
+type Unauthorized struct {
+	Error   string `json:"error"`
+	Message string `json:"message"`
 }
 
-// GetAllocationPercentage returns the value of AllocationPercentage.
-func (s *UpdateExperimentRequest) GetAllocationPercentage() OptInt {
-	return s.AllocationPercentage
+// GetError returns the value of Error.
+func (s *Unauthorized) GetError() string {
+	return s.Error
+}
+
+// GetMessage returns the value of Message.
+func (s *Unauthorized) GetMessage() string {
+	return s.Message
+}
+
+// SetError sets the value of Error.
+func (s *Unauthorized) SetError(val string) {
+	s.Error = val
+}
+
+// SetMessage sets the value of Message.
+func (s *Unauthorized) SetMessage(val string) {
+	s.Message = val
+}
+
+func (*Unauthorized) approveExperimentRes()     {}
+func (*Unauthorized) archiveFeatureRes()        {}
+func (*Unauthorized) archiveMetricRes()         {}
+func (*Unauthorized) changeUserRoleRes()        {}
+func (*Unauthorized) concludeExperimentRes()    {}
+func (*Unauthorized) createExperimentRes()      {}
+func (*Unauthorized) createFeatureRes()         {}
+func (*Unauthorized) createMetricRes()          {}
+func (*Unauthorized) createUserRes()            {}
+func (*Unauthorized) deleteUserRes()            {}
+func (*Unauthorized) eventLibraryGetRes()       {}
+func (*Unauthorized) eventLibraryIDDeleteRes()  {}
+func (*Unauthorized) eventLibraryIDGetRes()     {}
+func (*Unauthorized) eventLibraryPostRes()      {}
+func (*Unauthorized) getApprovalStatusRes()     {}
+func (*Unauthorized) getApproverGroupRes()      {}
+func (*Unauthorized) getAttributionDetailsRes() {}
+func (*Unauthorized) getAuditLogRes()           {}
+func (*Unauthorized) getEventStatsRes()         {}
+func (*Unauthorized) getExperimentReportRes()   {}
+func (*Unauthorized) getExperimentRes()         {}
+func (*Unauthorized) getExperimentTimelineRes() {}
+func (*Unauthorized) getFeatureRes()            {}
+func (*Unauthorized) getGuardrailBreachesRes()  {}
+func (*Unauthorized) getGuardrailStatusRes()    {}
+func (*Unauthorized) getMetricRes()             {}
+func (*Unauthorized) getSystemStatsRes()        {}
+func (*Unauthorized) getUserRes()               {}
+func (*Unauthorized) listExperimentsRes()       {}
+func (*Unauthorized) listFeaturesRes()          {}
+func (*Unauthorized) listMetricsRes()           {}
+func (*Unauthorized) listUsersRes()             {}
+func (*Unauthorized) loginRes()                 {}
+func (*Unauthorized) pauseExperimentRes()       {}
+func (*Unauthorized) rejectExperimentRes()      {}
+func (*Unauthorized) reopenExperimentRes()      {}
+func (*Unauthorized) requestChangesRes()        {}
+func (*Unauthorized) resumeExperimentRes()      {}
+func (*Unauthorized) setApproverGroupRes()      {}
+func (*Unauthorized) startExperimentRes()       {}
+func (*Unauthorized) stopExperimentRes()        {}
+func (*Unauthorized) submitExperimentRes()      {}
+func (*Unauthorized) updateExperimentRes()      {}
+func (*Unauthorized) updateFeatureRes()         {}
+func (*Unauthorized) updateMetricRes()          {}
+
+// Ref: #/components/schemas/UpdateExperimentRequest
+type UpdateExperimentRequest struct {
+	Name                 OptString             `json:"name"`
+	Description          OptString             `json:"description"`
+	FeatureKey           OptString             `json:"feature_key"`
+	Hypothesis           OptString             `json:"hypothesis"`
+	Variants             []Variant             `json:"variants"`
+	AllocationPercentage OptInt                `json:"allocation_percentage"`
+	TargetingExpression  OptString             `json:"targeting_expression"`
+	Metrics              []ExperimentMetric    `json:"metrics"`
+	Guardrails           []ExperimentGuardrail `json:"guardrails"`
+	ConflictDomain       OptString             `json:"conflict_domain"`
+	DurationDays         OptInt                `json:"duration_days"`
+}
+
+// GetName returns the value of Name.
+func (s *UpdateExperimentRequest) GetName() OptString {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *UpdateExperimentRequest) GetDescription() OptString {
+	return s.Description
+}
+
+// GetFeatureKey returns the value of FeatureKey.
+func (s *UpdateExperimentRequest) GetFeatureKey() OptString {
+	return s.FeatureKey
+}
+
+// GetHypothesis returns the value of Hypothesis.
+func (s *UpdateExperimentRequest) GetHypothesis() OptString {
+	return s.Hypothesis
 }
 
 // GetVariants returns the value of Variants.
@@ -7947,14 +7296,89 @@ func (s *UpdateExperimentRequest) GetVariants() []Variant {
 	return s.Variants
 }
 
-// SetAllocationPercentage sets the value of AllocationPercentage.
-func (s *UpdateExperimentRequest) SetAllocationPercentage(val OptInt) {
-	s.AllocationPercentage = val
+// GetAllocationPercentage returns the value of AllocationPercentage.
+func (s *UpdateExperimentRequest) GetAllocationPercentage() OptInt {
+	return s.AllocationPercentage
+}
+
+// GetTargetingExpression returns the value of TargetingExpression.
+func (s *UpdateExperimentRequest) GetTargetingExpression() OptString {
+	return s.TargetingExpression
+}
+
+// GetMetrics returns the value of Metrics.
+func (s *UpdateExperimentRequest) GetMetrics() []ExperimentMetric {
+	return s.Metrics
+}
+
+// GetGuardrails returns the value of Guardrails.
+func (s *UpdateExperimentRequest) GetGuardrails() []ExperimentGuardrail {
+	return s.Guardrails
+}
+
+// GetConflictDomain returns the value of ConflictDomain.
+func (s *UpdateExperimentRequest) GetConflictDomain() OptString {
+	return s.ConflictDomain
+}
+
+// GetDurationDays returns the value of DurationDays.
+func (s *UpdateExperimentRequest) GetDurationDays() OptInt {
+	return s.DurationDays
+}
+
+// SetName sets the value of Name.
+func (s *UpdateExperimentRequest) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *UpdateExperimentRequest) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// SetFeatureKey sets the value of FeatureKey.
+func (s *UpdateExperimentRequest) SetFeatureKey(val OptString) {
+	s.FeatureKey = val
+}
+
+// SetHypothesis sets the value of Hypothesis.
+func (s *UpdateExperimentRequest) SetHypothesis(val OptString) {
+	s.Hypothesis = val
 }
 
 // SetVariants sets the value of Variants.
 func (s *UpdateExperimentRequest) SetVariants(val []Variant) {
 	s.Variants = val
+}
+
+// SetAllocationPercentage sets the value of AllocationPercentage.
+func (s *UpdateExperimentRequest) SetAllocationPercentage(val OptInt) {
+	s.AllocationPercentage = val
+}
+
+// SetTargetingExpression sets the value of TargetingExpression.
+func (s *UpdateExperimentRequest) SetTargetingExpression(val OptString) {
+	s.TargetingExpression = val
+}
+
+// SetMetrics sets the value of Metrics.
+func (s *UpdateExperimentRequest) SetMetrics(val []ExperimentMetric) {
+	s.Metrics = val
+}
+
+// SetGuardrails sets the value of Guardrails.
+func (s *UpdateExperimentRequest) SetGuardrails(val []ExperimentGuardrail) {
+	s.Guardrails = val
+}
+
+// SetConflictDomain sets the value of ConflictDomain.
+func (s *UpdateExperimentRequest) SetConflictDomain(val OptString) {
+	s.ConflictDomain = val
+}
+
+// SetDurationDays sets the value of DurationDays.
+func (s *UpdateExperimentRequest) SetDurationDays(val OptInt) {
+	s.DurationDays = val
 }
 
 // Ref: #/components/schemas/UpdateFeatureRequest
@@ -8083,7 +7507,7 @@ func (s *UpdateFeatureRequestDefaultValue) SetBool(v bool) {
 }
 
 // GetBool returns bool and true boolean if UpdateFeatureRequestDefaultValue is bool.
-func (s UpdateFeatureRequestDefaultValue) GetBool() (v bool, ok bool) {
+func (s UpdateFeatureRequestDefaultValue) GetBool() (v, ok bool) {
 	if !s.IsBool() {
 		return v, false
 	}
@@ -8145,14 +7569,187 @@ func (s *UpdateMetricReq) SetDirection(val OptMetricDirection) {
 	s.Direction = val
 }
 
+// Ref: #/components/schemas/User
+type User struct {
+	ID        string    `json:"id"`
+	Username  string    `json:"username"`
+	Role      UserRole  `json:"role"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GetID returns the value of ID.
+func (s *User) GetID() string {
+	return s.ID
+}
+
+// GetUsername returns the value of Username.
+func (s *User) GetUsername() string {
+	return s.Username
+}
+
+// GetRole returns the value of Role.
+func (s *User) GetRole() UserRole {
+	return s.Role
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *User) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *User) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *User) SetID(val string) {
+	s.ID = val
+}
+
+// SetUsername sets the value of Username.
+func (s *User) SetUsername(val string) {
+	s.Username = val
+}
+
+// SetRole sets the value of Role.
+func (s *User) SetRole(val UserRole) {
+	s.Role = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *User) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *User) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+func (*User) changeUserRoleRes() {}
+func (*User) createUserRes()     {}
+func (*User) getUserRes()        {}
+
+// Ref: #/components/schemas/UserList
+type UserList struct {
+	Data  []User `json:"data"`
+	Page  int    `json:"page"`
+	Limit int    `json:"limit"`
+	Total int    `json:"total"`
+}
+
+// GetData returns the value of Data.
+func (s *UserList) GetData() []User {
+	return s.Data
+}
+
+// GetPage returns the value of Page.
+func (s *UserList) GetPage() int {
+	return s.Page
+}
+
+// GetLimit returns the value of Limit.
+func (s *UserList) GetLimit() int {
+	return s.Limit
+}
+
+// GetTotal returns the value of Total.
+func (s *UserList) GetTotal() int {
+	return s.Total
+}
+
+// SetData sets the value of Data.
+func (s *UserList) SetData(val []User) {
+	s.Data = val
+}
+
+// SetPage sets the value of Page.
+func (s *UserList) SetPage(val int) {
+	s.Page = val
+}
+
+// SetLimit sets the value of Limit.
+func (s *UserList) SetLimit(val int) {
+	s.Limit = val
+}
+
+// SetTotal sets the value of Total.
+func (s *UserList) SetTotal(val int) {
+	s.Total = val
+}
+
+func (*UserList) listUsersRes() {}
+
+// - admin: Full access, user management, approver group configuration
+// - experimenter: Create and manage experiments, submit for review
+// - approver: Review and approve/reject experiments
+// - viewer: Read-only access.
+// Ref: #/components/schemas/UserRole
+type UserRole string
+
+const (
+	UserRoleAdmin        UserRole = "admin"
+	UserRoleExperimenter UserRole = "experimenter"
+	UserRoleApprover     UserRole = "approver"
+	UserRoleViewer       UserRole = "viewer"
+)
+
+// AllValues returns all UserRole values.
+func (UserRole) AllValues() []UserRole {
+	return []UserRole{
+		UserRoleAdmin,
+		UserRoleExperimenter,
+		UserRoleApprover,
+		UserRoleViewer,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s UserRole) MarshalText() ([]byte, error) {
+	switch s {
+	case UserRoleAdmin:
+		return []byte(s), nil
+	case UserRoleExperimenter:
+		return []byte(s), nil
+	case UserRoleApprover:
+		return []byte(s), nil
+	case UserRoleViewer:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *UserRole) UnmarshalText(data []byte) error {
+	switch UserRole(data) {
+	case UserRoleAdmin:
+		*s = UserRoleAdmin
+		return nil
+	case UserRoleExperimenter:
+		*s = UserRoleExperimenter
+		return nil
+	case UserRoleApprover:
+		*s = UserRoleApprover
+		return nil
+	case UserRoleViewer:
+		*s = UserRoleViewer
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/ValidationError
 type ValidationError struct {
-	Error   OptString                    `json:"error"`
+	Error   string                       `json:"error"`
 	Details []ValidationErrorDetailsItem `json:"details"`
 }
 
 // GetError returns the value of Error.
-func (s *ValidationError) GetError() OptString {
+func (s *ValidationError) GetError() string {
 	return s.Error
 }
 
@@ -8162,7 +7759,7 @@ func (s *ValidationError) GetDetails() []ValidationErrorDetailsItem {
 }
 
 // SetError sets the value of Error.
-func (s *ValidationError) SetError(val OptString) {
+func (s *ValidationError) SetError(val string) {
 	s.Error = val
 }
 
@@ -8172,51 +7769,62 @@ func (s *ValidationError) SetDetails(val []ValidationErrorDetailsItem) {
 }
 
 func (*ValidationError) approveExperimentRes()  {}
+func (*ValidationError) changeUserRoleRes()     {}
 func (*ValidationError) concludeExperimentRes() {}
 func (*ValidationError) createExperimentRes()   {}
 func (*ValidationError) createFeatureRes()      {}
 func (*ValidationError) createMetricRes()       {}
+func (*ValidationError) createUserRes()         {}
 func (*ValidationError) decideBulkRes()         {}
 func (*ValidationError) decideRes()             {}
+func (*ValidationError) eventLibraryPostRes()   {}
+func (*ValidationError) pauseExperimentRes()    {}
+func (*ValidationError) rejectExperimentRes()   {}
+func (*ValidationError) reopenExperimentRes()   {}
+func (*ValidationError) requestChangesRes()     {}
+func (*ValidationError) resumeExperimentRes()   {}
 func (*ValidationError) sendEventRes()          {}
+func (*ValidationError) setApproverGroupRes()   {}
 func (*ValidationError) startExperimentRes()    {}
+func (*ValidationError) stopExperimentRes()     {}
 func (*ValidationError) submitExperimentRes()   {}
 func (*ValidationError) updateExperimentRes()   {}
 func (*ValidationError) updateFeatureRes()      {}
+func (*ValidationError) updateMetricRes()       {}
 
 type ValidationErrorDetailsItem struct {
-	Field   OptString `json:"field"`
-	Error   OptString `json:"error"`
-	Message OptString `json:"message"`
+	Field   string `json:"field"`
+	Error   string `json:"error"`
+	Message string `json:"message"`
 }
 
 // GetField returns the value of Field.
-func (s *ValidationErrorDetailsItem) GetField() OptString {
+func (s *ValidationErrorDetailsItem) GetField() string {
 	return s.Field
 }
 
 // GetError returns the value of Error.
-func (s *ValidationErrorDetailsItem) GetError() OptString {
+func (s *ValidationErrorDetailsItem) GetError() string {
 	return s.Error
 }
 
 // GetMessage returns the value of Message.
-func (s *ValidationErrorDetailsItem) GetMessage() OptString {
+func (s *ValidationErrorDetailsItem) GetMessage() string {
 	return s.Message
 }
 
 // SetField sets the value of Field.
-func (s *ValidationErrorDetailsItem) SetField(val OptString) {
+func (s *ValidationErrorDetailsItem) SetField(val string) {
 	s.Field = val
 }
 
 // SetError sets the value of Error.
-func (s *ValidationErrorDetailsItem) SetError(val OptString) {
+func (s *ValidationErrorDetailsItem) SetError(val string) {
 	s.Error = val
 }
 
 // SetMessage sets the value of Message.
-func (s *ValidationErrorDetailsItem) SetMessage(val OptString) {
+func (s *ValidationErrorDetailsItem) SetMessage(val string) {
 	s.Message = val
 }
 
@@ -8226,7 +7834,7 @@ type Variant struct {
 	Name      string       `json:"name"`
 	Value     VariantValue `json:"value"`
 	Weight    int          `json:"weight"`
-	IsControl OptBool      `json:"is_control"`
+	IsControl bool         `json:"is_control"`
 }
 
 // GetID returns the value of ID.
@@ -8250,7 +7858,7 @@ func (s *Variant) GetWeight() int {
 }
 
 // GetIsControl returns the value of IsControl.
-func (s *Variant) GetIsControl() OptBool {
+func (s *Variant) GetIsControl() bool {
 	return s.IsControl
 }
 
@@ -8275,7 +7883,7 @@ func (s *Variant) SetWeight(val int) {
 }
 
 // SetIsControl sets the value of IsControl.
-func (s *Variant) SetIsControl(val OptBool) {
+func (s *Variant) SetIsControl(val bool) {
 	s.IsControl = val
 }
 
@@ -8360,7 +7968,7 @@ func (s *VariantValue) SetBool(v bool) {
 }
 
 // GetBool returns bool and true boolean if VariantValue is bool.
-func (s VariantValue) GetBool() (v bool, ok bool) {
+func (s VariantValue) GetBool() (v, ok bool) {
 	if !s.IsBool() {
 		return v, false
 	}

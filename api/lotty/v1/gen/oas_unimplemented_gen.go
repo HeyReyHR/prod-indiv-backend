@@ -18,7 +18,7 @@ var _ Handler = UnimplementedHandler{}
 // Approve experiment.
 //
 // POST /experiments/{experiment_id}/approve
-func (UnimplementedHandler) ApproveExperiment(ctx context.Context, req *ApprovalRequest, params ApproveExperimentParams) (r ApproveExperimentRes, _ error) {
+func (UnimplementedHandler) ApproveExperiment(ctx context.Context, req *ApproveExperimentReq, params ApproveExperimentParams) (r ApproveExperimentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -31,9 +31,27 @@ func (UnimplementedHandler) ArchiveFeature(ctx context.Context, params ArchiveFe
 	return r, ht.ErrNotImplemented
 }
 
+// ArchiveMetric implements archiveMetric operation.
+//
+// Archive metric.
+//
+// DELETE /metrics/{metric_key}
+func (UnimplementedHandler) ArchiveMetric(ctx context.Context, params ArchiveMetricParams) (r ArchiveMetricRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ChangeUserRole implements changeUserRole operation.
+//
+// Change user role (Admin only).
+//
+// PATCH /users/{user_id}/role
+func (UnimplementedHandler) ChangeUserRole(ctx context.Context, req *ChangeUserRoleReq, params ChangeUserRoleParams) (r ChangeUserRoleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ConcludeExperiment implements concludeExperiment operation.
 //
-// Conclude experiment.
+// Conclude the experiment and record the outcome.
 //
 // POST /experiments/{experiment_id}/conclude
 func (UnimplementedHandler) ConcludeExperiment(ctx context.Context, req *ConcludeExperimentRequest, params ConcludeExperimentParams) (r ConcludeExperimentRes, _ error) {
@@ -42,7 +60,7 @@ func (UnimplementedHandler) ConcludeExperiment(ctx context.Context, req *Conclud
 
 // CreateExperiment implements createExperiment operation.
 //
-// Create experiment.
+// Create a new experiment.
 //
 // POST /experiments
 func (UnimplementedHandler) CreateExperiment(ctx context.Context, req *CreateExperimentRequest) (r CreateExperimentRes, _ error) {
@@ -67,6 +85,15 @@ func (UnimplementedHandler) CreateMetric(ctx context.Context, req *CreateMetricR
 	return r, ht.ErrNotImplemented
 }
 
+// CreateUser implements createUser operation.
+//
+// Create user (Admin only).
+//
+// POST /users
+func (UnimplementedHandler) CreateUser(ctx context.Context, req *CreateUserRequest) (r CreateUserRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // Decide implements decide operation.
 //
 // Get assignment decision.
@@ -85,12 +112,66 @@ func (UnimplementedHandler) DecideBulk(ctx context.Context, req *BulkDecideReque
 	return r, ht.ErrNotImplemented
 }
 
+// DeleteUser implements deleteUser operation.
+//
+// Delete user (Admin only).
+//
+// DELETE /users/{user_id}
+func (UnimplementedHandler) DeleteUser(ctx context.Context, params DeleteUserParams) (r DeleteUserRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// EventLibraryGet implements eventLibraryGet operation.
+//
+// Event list with filters.
+//
+// GET /event-library
+func (UnimplementedHandler) EventLibraryGet(ctx context.Context, params EventLibraryGetParams) (r EventLibraryGetRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// EventLibraryIDDelete implements eventLibraryIDDelete operation.
+//
+// Archive event.
+//
+// DELETE /event-library/{id}
+func (UnimplementedHandler) EventLibraryIDDelete(ctx context.Context, params EventLibraryIDDeleteParams) (r EventLibraryIDDeleteRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// EventLibraryIDGet implements eventLibraryIDGet operation.
+//
+// Get event by ID.
+//
+// GET /event-library/{id}
+func (UnimplementedHandler) EventLibraryIDGet(ctx context.Context, params EventLibraryIDGetParams) (r EventLibraryIDGetRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// EventLibraryPost implements eventLibraryPost operation.
+//
+// Create new event.
+//
+// POST /event-library
+func (UnimplementedHandler) EventLibraryPost(ctx context.Context, req *EventCreate) (r EventLibraryPostRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetApprovalStatus implements getApprovalStatus operation.
 //
-// Get approval status.
+// Get the current approval status.
 //
 // GET /experiments/{experiment_id}/approvals
 func (UnimplementedHandler) GetApprovalStatus(ctx context.Context, params GetApprovalStatusParams) (r GetApprovalStatusRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetApproverGroup implements getApproverGroup operation.
+//
+// Get approver group for experimenter.
+//
+// GET /users/{user_id}/approver-group
+func (UnimplementedHandler) GetApproverGroup(ctx context.Context, params GetApproverGroupParams) (r GetApproverGroupRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -108,7 +189,7 @@ func (UnimplementedHandler) GetAttributionDetails(ctx context.Context, params Ge
 // Get audit log.
 //
 // GET /audit
-func (UnimplementedHandler) GetAuditLog(ctx context.Context, params GetAuditLogParams) (r *AuditLog, _ error) {
+func (UnimplementedHandler) GetAuditLog(ctx context.Context, params GetAuditLogParams) (r GetAuditLogRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -117,7 +198,7 @@ func (UnimplementedHandler) GetAuditLog(ctx context.Context, params GetAuditLogP
 // Get event statistics.
 //
 // GET /events/stats
-func (UnimplementedHandler) GetEventStats(ctx context.Context, params GetEventStatsParams) (r *EventStats, _ error) {
+func (UnimplementedHandler) GetEventStats(ctx context.Context, params GetEventStatsParams) (r GetEventStatsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -162,7 +243,7 @@ func (UnimplementedHandler) GetFeature(ctx context.Context, params GetFeaturePar
 // Get guardrail breach history.
 //
 // GET /guardrails/breaches
-func (UnimplementedHandler) GetGuardrailBreaches(ctx context.Context, params GetGuardrailBreachesParams) (r *BreachHistory, _ error) {
+func (UnimplementedHandler) GetGuardrailBreaches(ctx context.Context, params GetGuardrailBreachesParams) (r GetGuardrailBreachesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -184,21 +265,21 @@ func (UnimplementedHandler) GetMetric(ctx context.Context, params GetMetricParam
 	return r, ht.ErrNotImplemented
 }
 
-// GetMetrics implements getMetrics operation.
-//
-// Prometheus metrics.
-//
-// GET /metrics-prometheus
-func (UnimplementedHandler) GetMetrics(ctx context.Context) (r GetMetricsOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // GetSystemStats implements getSystemStats operation.
 //
 // Get system statistics.
 //
 // GET /stats
-func (UnimplementedHandler) GetSystemStats(ctx context.Context) (r *SystemStats, _ error) {
+func (UnimplementedHandler) GetSystemStats(ctx context.Context) (r GetSystemStatsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetUser implements getUser operation.
+//
+// Get user details.
+//
+// GET /users/{user_id}
+func (UnimplementedHandler) GetUser(ctx context.Context, params GetUserParams) (r GetUserRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -216,7 +297,7 @@ func (UnimplementedHandler) HealthCheck(ctx context.Context) (r HealthCheckRes, 
 // List experiments.
 //
 // GET /experiments
-func (UnimplementedHandler) ListExperiments(ctx context.Context, params ListExperimentsParams) (r *ExperimentList, _ error) {
+func (UnimplementedHandler) ListExperiments(ctx context.Context, params ListExperimentsParams) (r ListExperimentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -225,7 +306,7 @@ func (UnimplementedHandler) ListExperiments(ctx context.Context, params ListExpe
 // List feature flags.
 //
 // GET /features
-func (UnimplementedHandler) ListFeatures(ctx context.Context, params ListFeaturesParams) (r *FeatureFlagList, _ error) {
+func (UnimplementedHandler) ListFeatures(ctx context.Context, params ListFeaturesParams) (r ListFeaturesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -234,16 +315,34 @@ func (UnimplementedHandler) ListFeatures(ctx context.Context, params ListFeature
 // List metrics.
 //
 // GET /metrics
-func (UnimplementedHandler) ListMetrics(ctx context.Context, params ListMetricsParams) (r *MetricList, _ error) {
+func (UnimplementedHandler) ListMetrics(ctx context.Context, params ListMetricsParams) (r ListMetricsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListUsers implements listUsers operation.
+//
+// List users.
+//
+// GET /users
+func (UnimplementedHandler) ListUsers(ctx context.Context, params ListUsersParams) (r ListUsersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// Login implements login operation.
+//
+// User login.
+//
+// POST /auth/login
+func (UnimplementedHandler) Login(ctx context.Context, req *LoginRequest) (r LoginRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // PauseExperiment implements pauseExperiment operation.
 //
-// Pause experiment.
+// Pause the experiment.
 //
 // POST /experiments/{experiment_id}/pause
-func (UnimplementedHandler) PauseExperiment(ctx context.Context, req *PauseExperimentReq, params PauseExperimentParams) (r PauseExperimentRes, _ error) {
+func (UnimplementedHandler) PauseExperiment(ctx context.Context, req OptPauseExperimentReq, params PauseExperimentParams) (r PauseExperimentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -265,9 +364,18 @@ func (UnimplementedHandler) RejectExperiment(ctx context.Context, req *RejectExp
 	return r, ht.ErrNotImplemented
 }
 
+// ReopenExperiment implements reopenExperiment operation.
+//
+// Reopen a rejected experiment back to draft.
+//
+// POST /experiments/{experiment_id}/reopen
+func (UnimplementedHandler) ReopenExperiment(ctx context.Context, params ReopenExperimentParams) (r ReopenExperimentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RequestChanges implements requestChanges operation.
 //
-// Request changes to experiment.
+// Request changes to the experiment.
 //
 // POST /experiments/{experiment_id}/request-changes
 func (UnimplementedHandler) RequestChanges(ctx context.Context, req *RequestChangesReq, params RequestChangesParams) (r RequestChangesRes, _ error) {
@@ -276,10 +384,10 @@ func (UnimplementedHandler) RequestChanges(ctx context.Context, req *RequestChan
 
 // ResumeExperiment implements resumeExperiment operation.
 //
-// Resume experiment.
+// Resume a paused experiment.
 //
 // POST /experiments/{experiment_id}/resume
-func (UnimplementedHandler) ResumeExperiment(ctx context.Context, params ResumeExperimentParams) (r ResumeExperimentRes, _ error) {
+func (UnimplementedHandler) ResumeExperiment(ctx context.Context, req OptResumeExperimentReq, params ResumeExperimentParams) (r ResumeExperimentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -301,18 +409,27 @@ func (UnimplementedHandler) SendEventsBatch(ctx context.Context, req *SendEvents
 	return r, ht.ErrNotImplemented
 }
 
+// SetApproverGroup implements setApproverGroup operation.
+//
+// Set approver group for experimenter (Admin only).
+//
+// PUT /users/{user_id}/approver-group
+func (UnimplementedHandler) SetApproverGroup(ctx context.Context, req *SetApproverGroupReq, params SetApproverGroupParams) (r SetApproverGroupRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // StartExperiment implements startExperiment operation.
 //
-// Start experiment.
+// Start the experiment.
 //
 // POST /experiments/{experiment_id}/start
-func (UnimplementedHandler) StartExperiment(ctx context.Context, req *StartExperimentReq, params StartExperimentParams) (r StartExperimentRes, _ error) {
+func (UnimplementedHandler) StartExperiment(ctx context.Context, params StartExperimentParams) (r StartExperimentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // StopExperiment implements stopExperiment operation.
 //
-// Stop experiment.
+// Stop the experiment permanently.
 //
 // POST /experiments/{experiment_id}/stop
 func (UnimplementedHandler) StopExperiment(ctx context.Context, req *StopExperimentReq, params StopExperimentParams) (r StopExperimentRes, _ error) {
@@ -324,13 +441,13 @@ func (UnimplementedHandler) StopExperiment(ctx context.Context, req *StopExperim
 // Submit experiment for review.
 //
 // POST /experiments/{experiment_id}/submit
-func (UnimplementedHandler) SubmitExperiment(ctx context.Context, req *SubmitExperimentReq, params SubmitExperimentParams) (r SubmitExperimentRes, _ error) {
+func (UnimplementedHandler) SubmitExperiment(ctx context.Context, params SubmitExperimentParams) (r SubmitExperimentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // UpdateExperiment implements updateExperiment operation.
 //
-// Update experiment (DRAFT only).
+// Update an existing experiment (Draft only).
 //
 // PATCH /experiments/{experiment_id}
 func (UnimplementedHandler) UpdateExperiment(ctx context.Context, req *UpdateExperimentRequest, params UpdateExperimentParams) (r UpdateExperimentRes, _ error) {

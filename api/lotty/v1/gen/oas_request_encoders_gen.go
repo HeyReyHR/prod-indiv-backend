@@ -11,7 +11,21 @@ import (
 )
 
 func encodeApproveExperimentRequest(
-	req *ApprovalRequest,
+	req *ApproveExperimentReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeChangeUserRoleRequest(
+	req *ChangeUserRoleReq,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -80,6 +94,20 @@ func encodeCreateMetricRequest(
 	return nil
 }
 
+func encodeCreateUserRequest(
+	req *CreateUserRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeDecideRequest(
 	req *DecideRequest,
 	r *http.Request,
@@ -108,14 +136,48 @@ func encodeDecideBulkRequest(
 	return nil
 }
 
-func encodePauseExperimentRequest(
-	req *PauseExperimentReq,
+func encodeEventLibraryPostRequest(
+	req *EventCreate,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
 	e := new(jx.Encoder)
 	{
 		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeLoginRequest(
+	req *LoginRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodePauseExperimentRequest(
+	req OptPauseExperimentReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	if !req.Set {
+		// Keep request with empty body if value is not set.
+		return nil
+	}
+	e := new(jx.Encoder)
+	{
+		if req.Set {
+			req.Encode(e)
+		}
 	}
 	encoded := e.Bytes()
 	ht.SetBody(r, bytes.NewReader(encoded), contentType)
@@ -150,6 +212,26 @@ func encodeRequestChangesRequest(
 	return nil
 }
 
+func encodeResumeExperimentRequest(
+	req OptResumeExperimentReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	if !req.Set {
+		// Keep request with empty body if value is not set.
+		return nil
+	}
+	e := new(jx.Encoder)
+	{
+		if req.Set {
+			req.Encode(e)
+		}
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeSendEventRequest(
 	req *Event,
 	r *http.Request,
@@ -178,8 +260,8 @@ func encodeSendEventsBatchRequest(
 	return nil
 }
 
-func encodeStartExperimentRequest(
-	req *StartExperimentReq,
+func encodeSetApproverGroupRequest(
+	req *SetApproverGroupReq,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -194,20 +276,6 @@ func encodeStartExperimentRequest(
 
 func encodeStopExperimentRequest(
 	req *StopExperimentReq,
-	r *http.Request,
-) error {
-	const contentType = "application/json"
-	e := new(jx.Encoder)
-	{
-		req.Encode(e)
-	}
-	encoded := e.Bytes()
-	ht.SetBody(r, bytes.NewReader(encoded), contentType)
-	return nil
-}
-
-func encodeSubmitExperimentRequest(
-	req *SubmitExperimentReq,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

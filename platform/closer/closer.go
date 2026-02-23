@@ -8,9 +8,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/HeyReyHR/app/platform/logger"
 	"github.com/go-faster/errors"
 	"go.uber.org/zap"
+
+	"github.com/HeyReyHR/app/platform/logger"
 )
 
 const shutdownTimeout = 5 * time.Second

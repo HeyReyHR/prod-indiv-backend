@@ -141,6 +141,10 @@ func stringTypeToCELType(typeStr string) (*cel.Type, error) {
 		return cel.DoubleType, nil
 	case "bool", "boolean":
 		return cel.BoolType, nil
+	case "map_metrics":
+		return cel.MapType(cel.StringType, cel.DoubleType), nil
+	case "map_any":
+		return cel.MapType(cel.StringType, cel.AnyType), nil
 	default:
 		return nil, fmt.Errorf("unsupported type: %s", typeStr)
 	}

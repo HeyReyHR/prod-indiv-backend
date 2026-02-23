@@ -1,12 +1,12 @@
 package experiments
 
-import "github.com/jackc/pgx/v5"
+import "github.com/jackc/pgx/v5/pgxpool"
 
 type repository struct {
-	db *pgx.Conn
+	db *pgxpool.Pool
 }
 
-func NewRepository(db *pgx.Conn) *repository {
+func NewRepository(db *pgxpool.Pool) *repository {
 	return &repository{
 		db: db,
 	}
