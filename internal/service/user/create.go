@@ -19,7 +19,7 @@ func (s *service) CreateUser(ctx context.Context, username, password string, rol
 	}
 
 	user := &model.User{
-		Id:        uuid.New().String(),
+		Id:        id,
 		Username:  username,
 		Role:      role,
 		CreatedAt: time.Now(),

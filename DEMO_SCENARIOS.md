@@ -181,6 +181,7 @@ Authorization: Bearer {TOKEN}
   "metric_type": "conversion_rate",
   "event_name": "purchase_completed",
   "property_id": "{PROPERTY_EVENT_ID}",
+  "value_field": "revenue",
   "direction": "increase"
 }
 ```
@@ -503,6 +504,10 @@ Authorization: Bearer {TOKEN}
 ```
 POST /experiments/{LC_EXP_ID}/stop
 Authorization: Bearer {TOKEN}
+{
+"reason": "stop"
+}
+
 ```
 
 **HTTP 200** — `status: stopped`
@@ -681,13 +686,14 @@ Authorization: Bearer {TOKEN}
 {
   "name": "api_error",
   "description": "API вернул ошибку",
-  "category": "error",
-  "requires_exposure": false
+  "category": "diagnostic",
+  "requires_exposure": false,
+  "properties": [{"name": "error_code", "type": "number"}]
 }
 ```
 
 **HTTP 201**
-`→ Сохранить: ERR_EVENT_ID = response.id`
+`→ Сохранить: ERR_PROP_ID = response.properties[0].id`
 
 ---
 
@@ -702,7 +708,8 @@ Authorization: Bearer {TOKEN}
   "name": "API Error Rate",
   "metric_type": "error_rate",
   "event_name": "api_error",
-  "property_id": "{ERR_EVENT_ID}",
+  "property_id": "{ERR_PROP_ID}",
+  "value_field": "error_code",
   "direction": "decrease"
 }
 ```
@@ -797,9 +804,32 @@ POST /decide
 
 ---
 
-**4.7 Отправить 15 событий-ошибок** (> `GUARDRAIL_EVENT_AMOUNT` из `.env`)
+**4.7 Отправить 15 событий-экспозиций и 15 событий-диагностик** (> `GUARDRAIL_EVENT_AMOUNT` из `.env`)
 
-Повторить для каждого субъекта:
+> Использовать текущее время в поле `timestamp` — guardrail считает rate за
+> скользящее окно `window_minutes=60` от момента проверки.
+> `error_rate = distinct subjects с api_error / distinct subjects с exposure`
+
+**Шаг A — exposure** (повторить для s4-subj-1…15):
+
+```
+POST /events
+
+{
+  "event_type": "exposure",
+  "event_name": "exposure",
+  "subject_id": "s4-subj-1",
+  "decision_id": "{S4_DEC_1}",
+  "experiment_id": "{GR_EXP_ID}",
+  "variant_id": "{S4_VAR_1}",
+  "timestamp": "<текущее время ISO8601>",
+  "idempotency_key": "s4-exp-1"
+}
+```
+
+**HTTP 202**
+
+**Шаг B — diagnostic error** (повторить для s4-subj-1…15, уникальный `idempotency_key` каждый раз):
 
 ```
 POST /events
@@ -811,12 +841,13 @@ POST /events
   "decision_id": "{S4_DEC_1}",
   "experiment_id": "{GR_EXP_ID}",
   "variant_id": "{S4_VAR_1}",
-  "timestamp": "2026-02-23T11:30:00Z",
-  "idempotency_key": "s4-err-1"
+  "timestamp": "<текущее время ISO8601>",
+  "idempotency_key": "s4-err-1",
+  "properties": {"error_code": 1}
 }
 ```
 
-**HTTP 202** *(повторить с s4-subj-2…15, уникальный `idempotency_key` каждый раз)*
+**HTTP 202**
 
 ---
 
@@ -1040,6 +1071,10 @@ POST /decide
 ```
 POST /experiments/{CF_A_ID}/stop
 Authorization: Bearer {TOKEN}
+{
+  "reason": "stop"
+}
+
 ```
 
 **HTTP 200**
@@ -1409,7 +1444,7 @@ Authorization: Bearer {TOKEN}
 ```
 GET /experiments/{MAIN_EXP_ID}/report
 Authorization: Bearer {TOKEN}
-Params: ?start=2030-01-01T00:00:00Z&end=2030-01-02T00:00:00Z
+Params: ?start_date=2030-01-01T00:00:00Z&end_date=2030-01-02T00:00:00Z
 ```
 
 **Ожидаемый результат:** `subjects_exposed = 0`
@@ -1607,7 +1642,7 @@ Authorization: Bearer {TOKEN_EXP}
 POST /experiments/{RO_EXP_ID}/reject
 Authorization: Bearer {TOKEN_APR}
 
-{ "comment": "нужно пересмотреть гипотезу" }
+{ "reason": "нужно пересмотреть гипотезу" }
 ```
 
 `GET /experiments/{RO_EXP_ID}` → `status: "rejected"`
