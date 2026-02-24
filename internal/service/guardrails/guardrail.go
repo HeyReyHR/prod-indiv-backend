@@ -39,7 +39,6 @@ func (s *service) Guardrail(ctx context.Context) error {
 	for _, g := range guardrails {
 		guardrailsByExp[g.ExperimentId] = append(guardrailsByExp[g.ExperimentId], g)
 	}
-
 	for _, experimentId := range experimentIds {
 		for _, guardrail := range guardrailsByExp[experimentId] {
 			if err := s.evaluateGuardrail(ctx, experimentId, guardrail); err != nil {

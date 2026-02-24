@@ -19,7 +19,7 @@ import (
 func main() {
 	configPath := os.Getenv("CONFIG_PATH")
 	if configPath == "" {
-		configPath = "./deploy/.env"
+		configPath = ".env"
 	}
 
 	err := config.Load(configPath)

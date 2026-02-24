@@ -283,7 +283,9 @@ POST /decide
 {
   "feature_key": "main_flag",
   "subject_id": "setup-user-1",
-  "subject_properties": {}
+  "subject_attributes": {
+    "additionalProp1": {}
+  }
 }
 ```
 
@@ -429,7 +431,9 @@ POST /decide
 {
   "feature_key": "lifecycle_flag",
   "subject_id": "lc-user-1",
-  "subject_properties": {}
+  "subject_attributes": {
+    "additionalProp1": {}
+  }
 }
 ```
 
@@ -550,7 +554,9 @@ POST /decide
 {
   "feature_key": "no_exp_flag",
   "subject_id": "s2-user",
-  "subject_properties": {}
+  "subject_attributes": {
+    "additionalProp1": {}
+  }
 }
 ```
 
@@ -638,7 +644,7 @@ POST /decide
 {
   "feature_key": "geo_flag",
   "subject_id": "s3-user-ru",
-  "subject_properties": {"country": "RU"}
+  "subject_attributes": {"country": "RU"}
 }
 ```
 
@@ -654,7 +660,7 @@ POST /decide
 {
   "feature_key": "geo_flag",
   "subject_id": "s3-user-us",
-  "subject_properties": {"country": "US"}
+  "subject_attributes": {"country": "US"}
 }
 ```
 
@@ -781,7 +787,9 @@ POST /decide
 {
   "feature_key": "guardrail_flag",
   "subject_id": "s4-subj-1",
-  "subject_properties": {}
+  "subject_attributes": {
+    "additionalProp1": {}
+  }
 }
 ```
 
@@ -887,7 +895,9 @@ POST /decide
 {
   "feature_key": "fatigue_flag_1",
   "subject_id": "s5-user",
-  "subject_properties": {}
+  "subject_attributes": {
+    "additionalProp1": {}
+  }
 }
 ```
 
@@ -904,7 +914,9 @@ POST /decide
 {
   "feature_key": "fatigue_flag_6",
   "subject_id": "s5-user",
-  "subject_properties": {}
+  "subject_attributes": {
+    "additionalProp1": {}
+  }
 }
 ```
 
@@ -993,7 +1005,9 @@ POST /decide
 {
   "feature_key": "checkout_flag_a",
   "subject_id": "s6-user",
-  "subject_properties": {}
+  "subject_attributes": {
+    "additionalProp1": {}
+  }
 }
 ```
 
@@ -1009,7 +1023,9 @@ POST /decide
 {
   "feature_key": "checkout_flag_b",
   "subject_id": "s6-user",
-  "subject_properties": {}
+  "subject_attributes": {
+    "additionalProp1": {}
+  }
 }
 ```
 
@@ -1038,7 +1054,9 @@ POST /decide
 {
   "feature_key": "checkout_flag_b",
   "subject_id": "s6-user",
-  "subject_properties": {}
+  "subject_attributes": {
+    "additionalProp1": {}
+  }
 }
 ```
 
@@ -1056,7 +1074,9 @@ POST /decide
 {
   "feature_key": "main_flag",
   "subject_id": "s7-idem-user",
-  "subject_properties": {}
+  "subject_attributes": {
+    "additionalProp1": {}
+  }
 }
 ```
 
@@ -1137,7 +1157,9 @@ POST /decide
 {
   "feature_key": "main_flag",
   "subject_id": "s8-no-exp-user",
-  "subject_properties": {}
+  "subject_attributes": {
+    "additionalProp1": {}
+  }
 }
 ```
 
@@ -1230,7 +1252,9 @@ POST /decide
 {
   "feature_key": "main_flag",
   "subject_id": "s11-stable-user",
-  "subject_properties": {}
+  "subject_attributes": {
+     "additionalProp1": {}
+  }
 }
 ```
 
@@ -1287,7 +1311,7 @@ Submit → Approve → Start.
 import urllib.request, json, datetime
 
 BASE   = "http://localhost:80"
-EXP_ID = "<W_EXP_ID из шага 12.2>"   # заменить!
+EXP_ID = "<W_EXP_ID из шага 12.2>" # ТУТ ЗАМЕНИТЬ
 FLAG   = "weighted_flag"
 
 def post(path, body):
@@ -1296,16 +1320,27 @@ def post(path, body):
         BASE + path, data=data,
         headers={"Content-Type": "application/json"}
     )
-    with urllib.request.urlopen(req) as r:
-        return json.loads(r.read())
+    try:
+        with urllib.request.urlopen(req) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        # Читаем, что именно не понравилось серверу
+        error_message = e.read().decode('utf-8')
+        print(f"\n[ОШИБКА 400] на эндпоинте {path}")
+        print(f"Отправлено: {json.dumps(body, indent=2)}")
+        print(f"Ответ сервера: {error_message}\n")
+        raise
 
 counts = {}
 for i in range(300):
     resp = post("/decide", {
-        "feature_key": FLAG,
-        "subject_id": f"w-subj-{i}",
-        "subject_properties": {}
+    "feature_key": FLAG,
+    "subject_id": f"w-subj-{i}",
+    "subject_attributes": {
+        "additionalProp1": {}
+    }
     })
+    print(resp)
     v = resp.get("variant_id", "no_exp")
     d = resp.get("decision_id", "")
     counts[v] = counts.get(v, 0) + 1
@@ -1331,6 +1366,7 @@ for variant, expected in [("a", 50), ("b", 30), ("c", 20)]:
     pct = n / total * 100
     ok  = "OK" if abs(pct - expected) <= 5 else "FAIL"
     print(f"  {variant}: {n:3d} ({pct:.1f}%) — ожидается {expected}% [{ok}]")
+
 ```
 
 **Ожидаемый вывод скрипта** (пример):

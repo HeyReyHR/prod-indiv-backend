@@ -21,7 +21,6 @@ func (s *service) GetReport(ctx context.Context, experimentId string, start, end
 	if err != nil {
 		return nil, err
 	}
-
 	if _, ok := reportableStatuses[experiment.Status]; !ok {
 		return nil, model.ErrReportUnavailable
 	}

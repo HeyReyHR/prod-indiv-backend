@@ -18,8 +18,8 @@ type FeaturesRepository interface {
 }
 
 type ExperimentsRepository interface {
-	CreateExperiment(ctx context.Context, id, name string, description *string, featureKey string, hypothesis *string, variants []*model.Variant, allocationPercentage int, targetingExpression, conflictDomain *string, createdBy string, durationDays int, metrics []*model.ExperimentMetric, guardrails []*model.ExperimentGuardrail) error // DONE NOT CHECKED
-	GetExperiment(ctx context.Context, id string) (*serviceModel.Experiment, error)                                                                                                                                                                                                                                                            // DONE NOT CHECKED
+	CreateExperiment(ctx context.Context, id, name string, description *string, featureKey string, hypothesis *string, variants []*model.Variant, allocationPercentage int, targetingExpression, conflictDomain *string, createdBy string, durationDays int, metrics []*model.ExperimentMetric, guardrails []*model.ExperimentGuardrail) error
+	GetExperiment(ctx context.Context, id string) (*serviceModel.Experiment, error)
 	GetExperiments(ctx context.Context, page, limit int, status *model.ExperimentStatus, featureKey, createdBy *string) ([]*serviceModel.Experiment, error)
 	CountExperiments(ctx context.Context, status *model.ExperimentStatus, featureKey, createdBy *string) (int, error)
 	GetVariantsByExperimentIds(ctx context.Context, experimentIds []string) (map[string][]*model.Variant, error)
