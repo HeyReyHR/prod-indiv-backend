@@ -57,7 +57,7 @@ func (r *repository) GetTimeline(
 			  AND e.occurred_at >= exp.first_exp
 			JOIN (
 				SELECT variant_id, toUInt64(countDistinct(subject_id)) AS n
-				FROM exposure_events
+				FROM exposure_events FINAL
 				WHERE experiment_id = ?
 				GROUP BY variant_id
 			) ve ON e.variant_id = ve.variant_id

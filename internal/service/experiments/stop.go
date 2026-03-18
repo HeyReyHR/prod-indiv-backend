@@ -27,6 +27,8 @@ func (s *service) StopExperiment(ctx context.Context, id, reason string) error {
 		if err := s.decisionsRepository.InvalidateFeatureDecisions(ctx, exp.FeatureKey); err != nil {
 			return err
 		}
+
+		// GG BRUH
 	}
 	return model.ErrExperimentNotActive
 }

@@ -1,6 +1,6 @@
 module github.com/HeyReyHR/app
 
-go 1.25.4
+go 1.26
 
 require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.43.0
