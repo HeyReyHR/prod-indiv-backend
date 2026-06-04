@@ -7,6 +7,9 @@ import (
 	"net/http"
 	"time"
 
+	appMetrics "github.com/HeyReyHR/app/internal/metrics"
+	"github.com/HeyReyHR/app/platform/metrics"
+	"github.com/HeyReyHR/app/platform/tracing"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"go.uber.org/zap"
@@ -47,6 +50,9 @@ func (a *App) initDeps(ctx context.Context) error {
 		a.initDI,
 		a.initLogger,
 		a.initCloser,
+		a.initMetricsProvider,
+		a.initMetrics,
+		a.initTracing,
 		a.initAdminUser,
 		a.initHTTPServer,
 		a.initGuardrails,
@@ -72,6 +78,34 @@ func (a *App) initLogger(_ context.Context) error {
 		config.AppConfig().Logger.Level(),
 		config.AppConfig().Logger.AsJson(),
 	)
+}
+
+func (a *App) initTracing(ctx context.Context) error {
+	err := tracing.InitTracer(ctx, config.AppConfig().Tracing)
+	if err != nil {
+		return err
+	}
+
+	closer.AddNamed("tracer", tracing.ShutdownTracer)
+
+	return nil
+}
+
+func (a *App) initMetricsProvider(ctx context.Context) error {
+	err := metrics.InitProvider(ctx, config.AppConfig().Metrics)
+	if err != nil {
+		return err
+	}
+
+	closer.AddNamed("Metrics provider", func(ctx context.Context) error {
+		return metrics.Shutdown(ctx)
+	})
+
+	return nil
+}
+
+func (a *App) initMetrics(_ context.Context) error {
+	return appMetrics.InitMetrics()
 }
 
 func (a *App) initCloser(_ context.Context) error {
@@ -116,7 +150,8 @@ func (a *App) initHTTPServer(ctx context.Context) error {
 
 	r := chi.NewRouter()
 
-	r.Use(middleware.Recoverer)
+	r.Use(middleware.Recoverer, tracing.Handle(config.AppConfig().Tracing.ServiceName()))
+	
 	r.Use(middleware.Timeout(requestTimeout))
 
 	r.Mount("/", lottyServer)

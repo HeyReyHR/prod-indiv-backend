@@ -18,6 +18,7 @@ type config struct {
 	Metrics              MetricsConfig
 	Redis                RedisConfig
 	FatigueProtectionCap CapConfig
+	Tracing              TracingConfig
 	Guardrails           GuardrailsConfig
 	Password             PasswordConfig
 	ClickHouse           ClickHouseConfig
@@ -49,6 +50,11 @@ func Load(path ...string) error {
 		return err
 	}
 	passwordCfg, err := env.NewPasswordConfig()
+	if err != nil {
+		return err
+	}
+
+	tracingCfg, err := env.NewTracingConfig()
 	if err != nil {
 		return err
 	}
@@ -89,6 +95,7 @@ func Load(path ...string) error {
 		ClickHouse:           clickHouseCfg,
 		Password:             passwordCfg,
 		Redis:                redisCfg,
+		Tracing:              tracingCfg,
 		FatigueProtectionCap: fatigueProtectionCapCfg,
 		Postgres:             postgresCfg,
 	}

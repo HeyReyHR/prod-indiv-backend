@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/HeyReyHR/app/platform/cache"
 	redigo "github.com/gomodule/redigo/redis"
 	"go.uber.org/zap"
 )
@@ -53,6 +54,19 @@ func (c *client) getConn(ctx context.Context) (redigo.Conn, error) {
 	}
 
 	return conn, nil
+}
+
+func (c *client) GetConn(ctx context.Context) (redigo.Conn, error) {
+	return c.getConn(ctx)
+}
+
+func (c *client) Pipeline(ctx context.Context, fn func(p cache.Pipeliner) error) error {
+	return c.withConn(ctx, func(ctx context.Context, conn redigo.Conn) error {
+		if err := fn(&pipeliner{conn: conn}); err != nil {
+			return err
+		}
+		return conn.Flush()
+	})
 }
 
 func (c *client) Set(ctx context.Context, key string, value any) error {

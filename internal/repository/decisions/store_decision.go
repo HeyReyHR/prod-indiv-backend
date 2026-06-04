@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	repoModel "github.com/HeyReyHR/app/internal/repository/model"
+	"github.com/HeyReyHR/app/platform/cache"
 )
 
 func (r *repository) StoreDecision(ctx context.Context, subjectId, featureKey string, decision *repoModel.Decision) error {
@@ -15,20 +16,22 @@ func (r *repository) StoreDecision(ctx context.Context, subjectId, featureKey st
 	if err != nil {
 		return err
 	}
-
-	if err = r.cache.SetWithTTL(ctx, key, data, r.decisionTTL); err != nil {
-		return err
-	}
-
 	indexKey := buildFeatureIndexKey(featureKey)
-	if err = r.cache.SAdd(ctx, indexKey, key); err != nil {
-		return err
-	}
-	if err = r.cache.Expire(ctx, indexKey, r.decisionTTL); err != nil {
-		return err
-	}
 
-	return nil
+	return r.asyncCache.Pipeline(ctx, func(p cache.Pipeliner) error {
+		if err = p.SetWithTTL(key, data, r.decisionTTL); err != nil {
+			return err
+		}
+
+		if err = p.SAdd(indexKey, key); err != nil {
+			return err
+		}
+		if err = p.Expire(indexKey, r.decisionTTL); err != nil {
+			return err
+		}
+
+		return nil
+	})
 }
 
 func buildFeatureIndexKey(featureKey string) string {

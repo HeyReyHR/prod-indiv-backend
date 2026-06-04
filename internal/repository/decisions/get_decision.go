@@ -14,7 +14,6 @@ import (
 
 func (r *repository) GetDecision(ctx context.Context, subjectId, featureKey string) (*repoModel.Decision, error) {
 	key := buildDecisionKey(subjectId, featureKey)
-
 	data, err := r.cache.Get(ctx, key)
 	if err != nil {
 		if errors.Is(err, redigo.ErrNil) {

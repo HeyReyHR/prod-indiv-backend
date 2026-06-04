@@ -41,6 +41,13 @@ type ClickHouseConfig interface {
 	MigrationsDir() string
 }
 
+type TracingConfig interface {
+	CollectorEndpoint() string
+	ServiceName() string
+	Environment() string
+	ServiceVersion() string
+}
+
 type DslConfig interface {
 	GetGuardrailVariables() []cel.Variable
 	GetTargetingVariables() []cel.Variable

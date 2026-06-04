@@ -6,22 +6,32 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/HeyReyHR/app/internal/model"
 	repoModel "github.com/HeyReyHR/app/internal/repository/model"
+	"github.com/HeyReyHR/app/platform/tracing"
+	"github.com/google/uuid"
 )
 
 func (s *service) SendEvent(ctx context.Context, event *model.IncomingEvent) (*model.EventAccepted, error) {
-	row, err := s.prepareRow(ctx, event)
-	if err != nil {
-		s.logRejection(ctx, event, err)
-		return nil, err
-	}
+	traceCtx, mainSpan := tracing.StartSpan(ctx, "ab.event")
+	defer mainSpan.End()
 
-	if err := s.eventsRepo.InsertEvents(ctx, []*repoModel.ClickhouseEvent{row}); err != nil {
+	stepCtx, stepSpan := tracing.StartSpan(traceCtx, "event.prepare_row")
+	row, err := s.prepareRow(stepCtx, event)
+	stepSpan.End()
+
+	if err != nil {
+		stepCtx, stepSpan = tracing.StartSpan(traceCtx, "event.log_rejection")
+		s.logRejection(stepCtx, event, err)
+		stepSpan.End()
+
 		return nil, err
 	}
+	stepCtx, stepSpan = tracing.StartSpan(traceCtx, "event.insert_events")
+	if err := s.eventsRepo.InsertEvents(stepCtx, []*repoModel.ClickhouseEvent{row}); err != nil {
+		return nil, err
+	}
+	stepSpan.End()
 
 	return &model.EventAccepted{EventId: row.EventId}, nil
 }

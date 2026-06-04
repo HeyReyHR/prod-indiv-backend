@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/ClickHouse/clickhouse-go/v2"
 	redigo "github.com/gomodule/redigo/redis"
@@ -78,8 +79,10 @@ type diContainer struct {
 
 	postgresDBConn *pgxpool.Pool
 
-	redisPool   *redigo.Pool
-	redisClient cache.RedisClient
+	redisPool        *redigo.Pool
+	redisAsyncPool   *redigo.Pool
+	redisAsyncClient cache.RedisClient
+	redisClient      cache.RedisClient
 
 	clickHouseConn clickhouse.Conn
 }
@@ -124,7 +127,7 @@ func (d *diContainer) EventLibraryService(ctx context.Context) service.EventLibr
 
 func (d *diContainer) FeaturesService(ctx context.Context) service.FeaturesService {
 	if d.featuresService == nil {
-		d.featuresService = featuresService.NewService(d.FeaturesRepository(ctx), d.ExperimentsRepository(ctx), d.DecisionsRepository())
+		d.featuresService = featuresService.NewService(d.FeaturesRepository(ctx), d.ExperimentsRepository(ctx), d.DecisionsRepository(ctx))
 	}
 
 	return d.featuresService
@@ -132,7 +135,7 @@ func (d *diContainer) FeaturesService(ctx context.Context) service.FeaturesServi
 
 func (d *diContainer) ExperimentsService(ctx context.Context) service.ExperimentsService {
 	if d.experimentsService == nil {
-		d.experimentsService = experimentsService.NewService(d.ExperimentsRepository(ctx), d.UserRepository(ctx), d.MetricsRepository(ctx), d.DecisionsRepository(), d.FeaturesService(ctx), d.Dsl(ctx))
+		d.experimentsService = experimentsService.NewService(d.ExperimentsRepository(ctx), d.UserRepository(ctx), d.MetricsRepository(ctx), d.DecisionsRepository(ctx), d.FeaturesService(ctx), d.Dsl(ctx))
 	}
 
 	return d.experimentsService
@@ -141,7 +144,7 @@ func (d *diContainer) ExperimentsService(ctx context.Context) service.Experiment
 func (d *diContainer) DecisionsService(ctx context.Context) service.DecisionsService {
 	if d.decisionsService == nil {
 		d.decisionsService = decisionsService.NewService(
-			d.DecisionsRepository(),
+			d.DecisionsRepository(ctx),
 			d.ExperimentsRepository(ctx),
 			d.FeaturesRepository(ctx),
 			d.Hasher(),
@@ -161,12 +164,14 @@ func (d *diContainer) Hasher() hash.Hasher {
 	return d.hasher
 }
 
-func (d *diContainer) DecisionsRepository() repository.DecisionsRepository {
+func (d *diContainer) DecisionsRepository(ctx context.Context) repository.DecisionsRepository {
 	if d.decisionsRepository == nil {
 		d.decisionsRepository = decisionsRepository.NewRepository(
 			d.RedisClient(),
+			d.RedisAsyncClient(),
 			config.AppConfig().CacheTTL.DecisionTTL(),
 			config.AppConfig().CacheTTL.UserExperimentsTTL(),
+			d.PostgresDBConn(ctx),
 		)
 	}
 
@@ -284,7 +289,17 @@ func (d *diContainer) Dsl(ctx context.Context) dsl.DslCel {
 
 func (d *diContainer) PostgresDBConn(ctx context.Context) *pgxpool.Pool {
 	if d.postgresDBConn == nil {
-		pool, dbErr := pgxpool.New(ctx, config.AppConfig().Postgres.URI())
+		poolConfig, err := pgxpool.ParseConfig(config.AppConfig().Postgres.URI())
+		if err != nil {
+			panic(fmt.Sprintf("failed to parse postgres uri: %s\n", err.Error()))
+		}
+
+		poolConfig.MaxConns = 200
+		poolConfig.MinConns = 50
+		poolConfig.MaxConnLifetime = 30 * time.Minute
+		poolConfig.MaxConnIdleTime = 5 * time.Minute
+
+		pool, dbErr := pgxpool.NewWithConfig(ctx, poolConfig)
 		if dbErr != nil {
 			panic(fmt.Sprintf("failed to connect to postgres: %s\n", dbErr.Error()))
 		}
@@ -315,6 +330,8 @@ func (d *diContainer) RedisPool() *redigo.Pool {
 		d.redisPool = &redigo.Pool{
 			MaxIdle:     config.AppConfig().Redis.MaxIdle(),
 			IdleTimeout: config.AppConfig().Redis.IdleTimeout(),
+			MaxActive:   400,
+			Wait:        true,
 			DialContext: func(ctx context.Context) (redigo.Conn, error) {
 				return redigo.DialContext(ctx, "tcp", config.AppConfig().Redis.Address())
 			},
@@ -322,6 +339,29 @@ func (d *diContainer) RedisPool() *redigo.Pool {
 	}
 
 	return d.redisPool
+}
+
+func (d *diContainer) RedisAsyncPool() *redigo.Pool {
+	if d.redisAsyncPool == nil {
+		d.redisAsyncPool = &redigo.Pool{
+			MaxIdle:     400,
+			IdleTimeout: config.AppConfig().Redis.IdleTimeout(),
+			MaxActive:   500,
+			DialContext: func(ctx context.Context) (redigo.Conn, error) {
+				return redigo.DialContext(ctx, "tcp", config.AppConfig().Redis.Address())
+			},
+		}
+	}
+
+	return d.redisAsyncPool
+}
+
+func (d *diContainer) RedisAsyncClient() cache.RedisClient {
+	if d.redisAsyncClient == nil {
+		d.redisAsyncClient = redis.NewClient(d.RedisAsyncPool(), logger.Logger(), config.AppConfig().Redis.ConnectionTimeout())
+	}
+
+	return d.redisAsyncClient
 }
 
 func (d *diContainer) RedisClient() cache.RedisClient {
@@ -351,7 +391,7 @@ func (d *diContainer) GuardrailsService(ctx context.Context) service.GuardrailsS
 			d.GuardrailsRepository(ctx),
 			d.ExperimentsRepository(ctx),
 			d.MetricsRepository(ctx),
-			d.DecisionsRepository(),
+			d.DecisionsRepository(ctx),
 			d.Dsl(ctx),
 			config.AppConfig().Guardrails.GuardrailEventAmount(),
 			config.AppConfig().Guardrails.GuardrailInterval(),

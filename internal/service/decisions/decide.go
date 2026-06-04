@@ -3,99 +3,117 @@ package decisions
 import (
 	"context"
 	"errors"
-
-	"github.com/google/uuid"
+	"time"
 
 	"github.com/HeyReyHR/app/internal/convert"
+	"github.com/HeyReyHR/app/internal/metrics"
 	"github.com/HeyReyHR/app/internal/model"
 	"github.com/HeyReyHR/app/platform/dsl/cel"
 	"github.com/HeyReyHR/app/platform/hash"
+	"github.com/HeyReyHR/app/platform/logger"
+	"github.com/HeyReyHR/app/platform/tracing"
+	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+	"go.uber.org/zap"
 )
 
 //nolint:cyclop
 func (s *service) Decide(ctx context.Context, req *model.DecisionRequest) (*model.Decision, error) {
+	traceCtx, mainSpan := tracing.StartSpan(ctx, "ab.decide",
+		trace.WithAttributes(
+			attribute.String("user.id", req.SubjectId),
+			attribute.String("feature.key", req.FeatureKey)))
+	defer mainSpan.End()
+
 	// step 1: check cache for existing decision
-	cachedDecision, err := s.decisionsRepo.GetDecision(ctx, req.SubjectId, req.FeatureKey)
-	if err != nil && !errors.Is(err, model.ErrDecisionNotFound) {
-		return nil, err
+	stepCtx, stepSpan := tracing.StartSpan(traceCtx, "decide.check_cache")
+	cachedDecision, subjectExperiments, err := s.decisionsRepo.GetDecisionAndActiveExperiments(stepCtx, req.SubjectId, req.FeatureKey)
+	stepSpan.SetAttributes(attribute.Bool("cache.hit", cachedDecision != nil))
+	stepSpan.End()
+	if err != nil {
+		if !errors.Is(err, model.ErrDecisionNotFound) {
+			mainSpan.RecordError(err)
+			return nil, err
+		}
+		metrics.CacheNoHitTotal.Add(ctx, 1)
 	}
 
 	if cachedDecision != nil {
+		metrics.CacheHitTotal.Add(ctx, 1)
+		mainSpan.SetAttributes(attribute.String("decision.source", "cache"))
 		return convert.DecisionFromRepo(cachedDecision), nil
 	}
 
-	// step 2: get a feature flag
-	featureFlag, err := s.featuresRepo.GetFeatureByKey(ctx, req.FeatureKey)
+	// step 2: get evaluation context
+	stepCtx, stepSpan = tracing.StartSpan(traceCtx, "decide.fetch_config")
+	evalCtx, err := s.decisionsRepo.GetEvaluationContext(ctx, req.FeatureKey)
 	if err != nil {
+		stepSpan.RecordError(err)
+		stepSpan.End()
 		return nil, err
 	}
-
-	// step 3: белсенді эксперименттердің болуын тексеру
-	experimentId, err := s.experimentsRepo.GetActiveExperimentIdByFeatureFlag(ctx, req.FeatureKey)
-	if err != nil {
-		if errors.Is(err, model.ErrExperimentNotFound) {
-			return s.createDefaultDecision(ctx, req, model.DecisionReasonNoActiveExperiment, featureFlag.DefaultValue, nil)
-		}
-		return nil, err
+	if evalCtx.ExperimentId == nil {
+		stepSpan.End()
+		return s.createDefaultDecision(traceCtx, req, model.DecisionReasonNoActiveExperiment, evalCtx.FeatureDefaultValue, nil)
 	}
 
-	experiment, err := s.experimentsRepo.GetExperiment(ctx, experimentId)
-	if err != nil {
-		return nil, err
+	stepSpan.SetAttributes(attribute.String("experiment.id", *evalCtx.ExperimentId))
+	stepSpan.End()
+
+	// step 3: fatigue protection - check if user exceeded max concurrent experiments
+	stepCtx, stepSpan = tracing.StartSpan(traceCtx, "decide.fatigue_protection")
+	stepSpan.SetAttributes(attribute.Int("active_experiments.count", len(subjectExperiments)))
+	stepSpan.End()
+	if len(subjectExperiments) >= s.fatigueProtectionCap {
+		return s.createDefaultDecision(traceCtx, req, model.DecisionReasonCapExceeded, evalCtx.FeatureDefaultValue, nil)
 	}
 
-	// step 4: fatigue protection - check if user exceeded max concurrent experiments
-	activeExperiments, err := s.decisionsRepo.GetUserActiveExperiments(ctx, req.SubjectId)
-	if err != nil {
-		return nil, err
-	}
+	// step 4: conflict resolution via jump hash
+	if evalCtx.ConflictDomain != nil && *evalCtx.ConflictDomain != "" {
+		stepCtx, stepSpan = tracing.StartSpan(traceCtx, "decide.conflict_resolution")
+		if len(evalCtx.ConflictDomainIds) > 1 {
+			winnerIndex := s.hasher.JumpHash(*evalCtx.ConflictDomain+req.SubjectId, len(evalCtx.ConflictDomainIds))
+			winnerId := evalCtx.ConflictDomainIds[winnerIndex]
 
-	if len(activeExperiments) >= s.fatigueProtectionCap {
-		return s.createDefaultDecision(ctx, req, model.DecisionReasonCapExceeded, featureFlag.DefaultValue, nil)
-	}
-
-	// step 5: conflict resolution via jump hash
-	if experiment.ConflictDomain != nil && *experiment.ConflictDomain != "" {
-		experimentIds, err := s.experimentsRepo.GetActiveExperimentIdsByConflictDomain(ctx, *experiment.ConflictDomain)
-		if err != nil {
-			return nil, err
-		}
-
-		if len(experimentIds) > 1 {
-			winnerIndex := s.hasher.JumpHash(*experiment.ConflictDomain+req.SubjectId, len(experimentIds))
-			winnerId := experimentIds[winnerIndex]
-
-			if winnerId != experiment.Id {
+			if winnerId != *evalCtx.ExperimentId {
 				conflictInfo := &model.ConflictInfo{
-					ConflictDomain:      *experiment.ConflictDomain,
+					ConflictDomain:      *evalCtx.ConflictDomain,
 					WinningExperimentId: winnerId,
 				}
-				return s.createDefaultDecision(ctx, req, model.DecisionReasonConflictLost, featureFlag.DefaultValue, conflictInfo)
+				return s.createDefaultDecision(traceCtx, req, model.DecisionReasonConflictLost, evalCtx.FeatureDefaultValue, conflictInfo)
 			}
 		}
+		stepSpan.End()
 	}
 
-	// step 6: targeting - evaluate targeting expression
-	if experiment.TargetingExpression != nil && *experiment.TargetingExpression != "" {
-		matched, err := s.dsl.Evaluate(ctx, cel.EnvType("targeting"), *experiment.TargetingExpression, req.SubjectAttributes)
+	// step 5: targeting - evaluate targeting expression
+	if evalCtx.TargetingExpression != nil && *evalCtx.TargetingExpression != "" {
+		stepCtx, stepSpan = tracing.StartSpan(traceCtx, "decide.targeting_evaluation")
+		matched, err := s.dsl.Evaluate(stepCtx, cel.EnvType("targeting"), *evalCtx.TargetingExpression, req.SubjectAttributes)
+		stepSpan.SetAttributes(attribute.Bool("targeting.matched", matched))
+		stepSpan.End()
+
 		if err != nil {
 			return nil, err
 		}
 
 		if !matched {
-			return s.createDefaultDecision(ctx, req, model.DecisionReasonTargetingNotMatched, featureFlag.DefaultValue, nil)
+			return s.createDefaultDecision(traceCtx, req, model.DecisionReasonTargetingNotMatched, evalCtx.FeatureDefaultValue, nil)
 		}
 	}
 
-	// step 7: allocation - check if a user falls into allocation percentage
-	allocationHash := s.hasher.Hash(req.SubjectId + experiment.Id)
-	if allocationHash >= experiment.AllocationPercentage {
-		return s.createDefaultDecision(ctx, req, model.DecisionReasonNotInAllocationSample, featureFlag.DefaultValue, nil)
+	// step 6: allocation - check if a user falls into allocation percentage
+	stepCtx, stepSpan = tracing.StartSpan(traceCtx, "decide.selection_logic")
+	allocationHash := s.hasher.Hash(req.SubjectId + *evalCtx.ExperimentId)
+	if allocationHash >= *evalCtx.AllocationPercentage {
+		stepSpan.End()
+		return s.createDefaultDecision(traceCtx, req, model.DecisionReasonNotInAllocationSample, evalCtx.FeatureDefaultValue, nil)
 	}
 
-	// step 8: variant selection
-	variantWeights := make([]hash.VariantWeight, 0, len(experiment.Variants))
-	for _, v := range experiment.Variants {
+	// step 7: variant selection
+	variantWeights := make([]hash.VariantWeight, 0, len(evalCtx.Variants))
+	for _, v := range evalCtx.Variants {
 		variantWeights = append(variantWeights, hash.VariantWeight{
 			VariantId: v.VariantId,
 			Weight:    v.Weight,
@@ -103,14 +121,23 @@ func (s *service) Decide(ctx context.Context, req *model.DecisionRequest) (*mode
 	}
 
 	intervals := s.hasher.BuildVariantIntervals(variantWeights)
-	variantHash := s.hasher.HashWithSeed(req.SubjectId, experiment.Id)
+	variantHash := s.hasher.HashWithSeed(req.SubjectId, *evalCtx.ExperimentId)
 	selectedVariantId := s.hasher.SelectVariant(variantHash, intervals)
+
+	stepSpan.SetAttributes(attribute.String("variant.id", selectedVariantId))
+	stepSpan.End()
 
 	// find the selected variant
 	var selectedVariant *model.ExperimentVariant
-	for _, v := range experiment.Variants {
+	for _, v := range evalCtx.Variants {
 		if v.VariantId == selectedVariantId {
-			selectedVariant = v
+			selectedVariant = &model.ExperimentVariant{
+				VariantId: v.VariantId,
+				Name:      v.Name,
+				Value:     v.Value,
+				Weight:    v.Weight,
+				IsControl: v.IsControl,
+			}
 			break
 		}
 	}
@@ -119,34 +146,39 @@ func (s *service) Decide(ctx context.Context, req *model.DecisionRequest) (*mode
 		return nil, model.ErrVariantNotFound
 	}
 
-	// step 9: create and store decision
+	// step 9: create and store decision async
+	_, stepSpan = tracing.StartSpan(traceCtx, "decide.store_results")
+	defer stepSpan.End()
 	decision := &model.Decision{
 		DecisionId:     uuid.NewString(),
 		FeatureKey:     req.FeatureKey,
 		Value:          selectedVariant.Value,
 		VariantId:      &selectedVariant.VariantId,
-		ExperimentId:   &experiment.Id,
-		ExperimentName: &experiment.Name,
+		ExperimentId:   evalCtx.ExperimentId,
+		ExperimentName: evalCtx.ExperimentName,
 		InExperiment:   true,
 		Reason:         model.DecisionReasonAssignedToExperiment,
 		ConflictInfo:   nil,
 	}
-
+	mainSpan.SetAttributes(attribute.String("selected.variant", selectedVariantId))
 	// store in cache
-	repoDecision := convert.DecisionToRepo(decision)
-	if err := s.decisionsRepo.StoreDecision(ctx, req.SubjectId, req.FeatureKey, repoDecision); err != nil {
-		return nil, err
-	}
+	go func() {
+		repoDecision := convert.DecisionToRepo(decision)
+		storeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		// stores both active experiments and decision result
+		if err := s.decisionsRepo.StoreDecisionResult(storeCtx, req.SubjectId, req.FeatureKey, *evalCtx.ExperimentId, repoDecision, true); err != nil {
+			logger.Error(storeCtx, "failed to store decision", zap.Error(err))
+		}
 
-	// add to user's active experiments
-	if err := s.decisionsRepo.AddUserActiveExperiment(ctx, req.SubjectId, experiment.Id); err != nil {
-		return nil, err
-	}
+	}()
 
 	return decision, nil
 }
 
 func (s *service) createDefaultDecision(ctx context.Context, req *model.DecisionRequest, reason model.DecisionReason, defaultValue interface{}, conflictInfo *model.ConflictInfo) (*model.Decision, error) {
+	_, stepSpan := tracing.StartSpan(ctx, "decide.store_results")
+	defer stepSpan.End()
 	value := defaultValue
 	var ci *model.ConflictInfo
 	if conflictInfo != nil {
@@ -163,11 +195,14 @@ func (s *service) createDefaultDecision(ctx context.Context, req *model.Decision
 		Reason:         reason,
 		ConflictInfo:   ci,
 	}
-
-	repoDecision := convert.DecisionToRepo(decision)
-	if err := s.decisionsRepo.StoreDecision(ctx, req.SubjectId, req.FeatureKey, repoDecision); err != nil {
-		return nil, err
-	}
+	go func() {
+		repoDecision := convert.DecisionToRepo(decision)
+		storeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := s.decisionsRepo.StoreDecision(storeCtx, req.SubjectId, req.FeatureKey, repoDecision); err != nil {
+			logger.Error(storeCtx, "failed to store decision", zap.Error(err))
+		}
+	}()
 
 	return decision, nil
 }

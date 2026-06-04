@@ -1,5 +1,11 @@
 package model
 
+import (
+	"encoding/json"
+
+	repoModel "github.com/HeyReyHR/app/internal/repository/model"
+)
+
 type DecisionRequest struct {
 	FeatureKey        string
 	SubjectId         string
@@ -33,3 +39,16 @@ const (
 	DecisionReasonConflictLost          DecisionReason = "conflict_lost"
 	DecisionReasonCapExceeded           DecisionReason = "maximum_experiments_per_user_reached"
 )
+
+type EvaluationContext struct {
+	FeatureKey             string
+	FeatureDefaultValue    json.RawMessage
+	ExperimentId           *string
+	ExperimentName         *string
+	AllocationPercentage   *int
+	TargetingExpression    *string
+	ConflictDomain         *string
+	Variants               []*repoModel.Variant
+	ActiveExperimentsCount int
+	ConflictDomainIds      []string
+}

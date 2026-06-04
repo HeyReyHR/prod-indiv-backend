@@ -6,7 +6,7 @@ import (
 
 	"github.com/go-faster/errors"
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"
+	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc"
 	"go.opentelemetry.io/otel/sdk/metric"
 )
 
@@ -15,7 +15,7 @@ const (
 )
 
 var (
-	exporter      *otlpmetrichttp.Exporter
+	exporter      *otlpmetricgrpc.Exporter
 	meterProvider *metric.MeterProvider
 )
 
@@ -27,11 +27,11 @@ type Config interface {
 func InitProvider(ctx context.Context, cfg Config) error {
 	var err error
 
-	exporter, err = otlpmetrichttp.New(
+	exporter, err = otlpmetricgrpc.New(
 		ctx,
-		otlpmetrichttp.WithEndpoint(cfg.CollectorEndpoint()),
-		otlpmetrichttp.WithInsecure(),
-		otlpmetrichttp.WithTimeout(defaultTimeout),
+		otlpmetricgrpc.WithEndpoint(cfg.CollectorEndpoint()),
+		otlpmetricgrpc.WithInsecure(),
+		otlpmetricgrpc.WithTimeout(defaultTimeout),
 	)
 	if err != nil {
 		return errors.Wrap(err, "failed to create metrics exporter")

@@ -46,10 +46,14 @@ type IdempotencyRepository interface { // redis
 
 type DecisionsRepository interface { // redis
 	GetDecision(ctx context.Context, subjectId, featureKey string) (*model.Decision, error)
+	GetDecisionAndActiveExperiments(ctx context.Context, subjectId, featureKey string) (*model.Decision, []string, error)
 	StoreDecision(ctx context.Context, subjectId, featureKey string, decision *model.Decision) error
+	StoreDecisionResult(ctx context.Context, subjectId, featureKey, experimentId string, decision *model.Decision, inExperiment bool) error
 	GetUserActiveExperiments(ctx context.Context, subjectId string) ([]string, error)
 	AddUserActiveExperiment(ctx context.Context, subjectId, experimentId string) error
 	InvalidateFeatureDecisions(ctx context.Context, key string) error
+
+	GetEvaluationContext(ctx context.Context, featureKey string) (*serviceModel.EvaluationContext, error)
 }
 
 type EventLibraryRepository interface {
